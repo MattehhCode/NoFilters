@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-nf-black: #0a0a0f;
+  --color-nf-red: #e94560;
+  --color-nf-white: #f5f5f5;
+  --color-nf-gray: #888899;
+  --color-nf-gold: #ffd700;
+}
+
+body { background: linear-gradient(180deg, #0a0a0f, #1a1a2e) fixed; color: var(--color-nf-white); min-height: 100vh; }
+button:disabled { opacity: 0.5; }
+
+@utility btn { @apply w-full max-w-xs cursor-pointer rounded-2xl bg-nf-red px-6 py-4 text-lg font-bold text-white; }
+@utility field { @apply w-full rounded-xl border-2 border-nf-gray bg-transparent px-4 py-3 text-lg; }
+@utility card { @apply w-full rounded-2xl border border-nf-red/40 p-5; }
