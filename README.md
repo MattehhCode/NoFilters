@@ -1,58 +1,118 @@
-# 🔥 No Filters
+# No Filters
 
-Party game per browser: un giudice a turno fa la domanda, gli altri rispondono.
+Party game multiplayer per browser. A ogni round un giudice scrive una domanda, gli altri
+giocatori inviano una risposta entro il timer e il giudice sceglie la vincitrice.
 
-**Stato: settimana 1-4.** Sono disponibili lobby, ingresso con codice o QR, rotazione dei giudici,
-domande, risposte, timer server-side, scelta anonima e reveal (vedi [docs/ROADMAP.md](docs/ROADMAP.md)).
+**Stato:** settimane 1–4 della roadmap. Il progetto include lobby, stanze con codice e QR,
+rotazione dei giudici, domande, risposte, timer server-side, reveal e classifica.
+Le funzioni pianificate sono elencate nella [roadmap](docs/ROADMAP.md).
 
-## Avvio
+## Requisiti
 
-Serve Node.js 20.9 o superiore e un progetto [Supabase](https://supabase.com).
+- Node.js 20.9 o superiore
+- npm
+- Supabase CLI per lo sviluppo locale o per applicare le migrazioni al progetto hosted
+- Docker per avviare lo stack Supabase locale
 
-1. `npm install`
-2. Scegli come usare Supabase:
-   - **Locale:** installa la [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started),
-     poi esegui `supabase start`, `supabase db reset` e `supabase status -o env`.
-     La configurazione locale abilita già gli accessi anonimi.
-   - **Hosted:** abilita **Authentication → Sign In / Providers → Allow anonymous sign-ins**
-     ed esegui in **SQL Editor**, in ordine, tutti i file in `supabase/migrations/`.
-3. Copia `.env.example` in `.env.local` (`Copy-Item .env.example .env.local` in PowerShell)
-   e imposta URL e chiave anon/publishable del progetto. Per il locale usa i valori mostrati
-   da `supabase status -o env`. Non usare mai la chiave `service_role`.
-4. `npm run dev` e apri http://localhost:3000
+## Avvio locale
 
-## Provarlo
+1. Installa le dipendenze:
 
-- Servono almeno 3 giocatori. Le schede dello stesso browser condividono l'identità: usa browser diversi,
-  finestre in incognito (di browser diversi) o più dispositivi.
-- Per il QR da telefono apri il sito dal PC con l'indirizzo di rete (es. `http://192.168.1.10:3000`),
-  non con `localhost`: il QR usa l'indirizzo della pagina.
+   ```powershell
+   npm install
+   ```
 
-## Test del database
+2. Installa la [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+   e avvia il database locale:
 
-I test SQL richiedono PostgreSQL e `psql`. Crea un database locale **vuoto e usa-e-getta**
-chiamato `nftest`, poi esegui `npm run test:db`. I test creano ruoli e una publication:
-non eseguirli su un database Supabase o su un database con dati esistenti. Per ripeterli,
-usa un nuovo database vuoto.
+   ```powershell
+   supabase start
+   supabase db reset
+   supabase status -o env
+   ```
+
+   La configurazione locale abilita già l'accesso anonimo. `db reset` ricrea il database e
+   applica tutte le migrazioni; usalo solo se non devi conservare dati locali.
+
+3. Crea il file di configurazione:
+
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
+
+   Inserisci in `.env.local` l'URL Supabase e la chiave anon/publishable mostrati dallo status.
+   Non inserire mai `service_role` o credenziali database in variabili `NEXT_PUBLIC_*`.
+
+4. Avvia il sito:
+
+   ```powershell
+   npm run dev
+   ```
+
+   Apri `http://localhost:3000`.
+
+## Collegare un progetto Supabase hosted
+
+1. Nel dashboard abilita **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
+2. Accedi alla CLI e collega il progetto:
+
+   ```powershell
+   supabase login
+   supabase link --project-ref <PROJECT_REF>
+   supabase db push
+   ```
+
+   La CLI chiederà la password del database. Usa `db push` per mantenere la cronologia delle
+   migrazioni; evita di eseguire gli stessi file manualmente in SQL Editor.
+3. Imposta URL e chiave anon/publishable hosted in `.env.local`, quindi avvia Next.js.
+
+## Provare una partita
+
+- Servono almeno 3 giocatori.
+- Le schede dello stesso browser condividono l'identità anonima: usa browser o dispositivi diversi.
+- Per aprire il QR da un telefono, visita il sito dal computer usando il suo indirizzo di rete,
+  ad esempio `http://192.168.1.10:3000`.
+- Il link TV è di sola lettura; chiunque abbia il token può vedere i dati mostrati sullo schermo.
+
+## Comandi
+
+| Comando | Descrizione |
+|---|---|
+| `npm run dev` | Avvia Next.js in sviluppo |
+| `npm run build` | Crea la build di produzione |
+| `npm run start` | Avvia la build di produzione |
+| `npm run typecheck` | Esegue il controllo TypeScript |
+| `npm run test:e2e` | Esegue i test Playwright; richiede Chromium (`npx playwright install chromium`) |
+| `npm run test:db` | Esegue i test SQL su un database PostgreSQL vuoto chiamato `nftest` |
+| `npm audit` | Controlla le dipendenze npm |
+
+`test:db` crea ruoli e una publication: non lanciarlo su Supabase o su database con dati.
 
 ## Struttura
 
-```
-src/app/            pagine (home, /room/[code] e /tv/[token])
-src/components/     Lobby, Turn, ProfileForm, Logo
-src/lib/            client Supabase e hook useRoom
-src/types/          tipi e costanti
-supabase/           migrazione e test SQL
-docs/               documentazione
+```text
+src/app/                 Pagine Next.js e schermate di errore/caricamento
+src/components/          Lobby, form e flusso del round
+src/lib/                 Client Supabase, stato stanza, configurazione e logging
+src/types/               Tipi e stato del gioco
+supabase/migrations/     Schema e regole SQL, ordinate per timestamp
+supabase/tests/          Test d'integrazione PostgreSQL
+tests/e2e/               Test browser Playwright
+docs/                    Design, API, database, componenti e operazioni
 ```
 
 ## Documentazione
 
-[Design](docs/GAME_DESIGN.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) ·
-[Componenti](docs/COMPONENTS.md) · [Roadmap](docs/ROADMAP.md)
+- [Design e regole del gioco](docs/GAME_DESIGN.md)
+- [API RPC e aggiornamenti realtime](docs/API.md)
+- [Schema, migrazioni e test database](docs/DATABASE.md)
+- [Componenti e responsabilità](docs/COMPONENTS.md)
+- [Roadmap](docs/ROADMAP.md)
+- [CI, deploy, backup e ripristino](docs/OPERATIONS.md)
 
-Le stanze usano heartbeat e passaggio host automatico; quelle inattive da 24 ore
-vengono rimosse ogni 15 minuti tramite `pg_cron`. La migrazione dedicata abilita
-l'estensione se disponibile nel progetto e configura il job; se non lo è, segnala
-esplicitamente di abilitarla in Supabase. La vista TV è raggiungibile dal link
-condivisibile presente nella lobby e durante la partita.
+## CI e deploy
+
+La CI verifica dipendenze, tipi, build, test E2E e test SQL. Il workflow di deploy su `main`
+richiede GitHub Secrets per Supabase e Vercel, esegue prima i controlli, applica le migrazioni
+e poi pubblica il sito. La configurazione richiesta è descritta in
+[docs/OPERATIONS.md](docs/OPERATIONS.md).

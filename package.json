@@ -7,9 +7,12 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:db": "psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261212063650_new-migration.sql -f supabase/migrations/20261212081500_resilience_and_tv.sql -f supabase/migrations/20261212082300_pg_cron_setup.sql -f supabase/migrations/20261212110000_questions_answers_reveal.sql -f supabase/tests/game_test.sql"
+    "test": "npm run typecheck && npm run test:e2e",
+    "test:db": "psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261212063650_new-migration.sql -f supabase/migrations/20261212081500_resilience_and_tv.sql -f supabase/migrations/20261212082300_pg_cron_setup.sql -f supabase/migrations/20261212110000_questions_answers_reveal.sql -f supabase/migrations/20261212114500_indexes.sql -f supabase/migrations/20261212131500_rate_limit_maintenance.sql -f supabase/tests/game_test.sql",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.27.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "next": "^16.5.1",
@@ -18,6 +21,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",

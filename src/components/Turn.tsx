@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "@/lib/supabase";
 import type { Player, Room, RoomStatus } from "@/types/game";
+import { GAME_CONFIG } from "@/lib/gameConfig";
 
 interface RoundAnswer {
   id: string;
@@ -59,7 +60,7 @@ export function Turn({ room, players, onRoomRefresh }: {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 1_000);
+    const timer = window.setInterval(() => void refresh(), GAME_CONFIG.roundStatePollMs);
     return () => window.clearInterval(timer);
   }, [refresh]);
 

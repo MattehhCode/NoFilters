@@ -17,6 +17,12 @@ do $$ begin
       and schedule = '*/15 * * * *'
       and command like '%delete from public.rooms%'
   ), 'job pg_cron di pulizia non configurato';
+  assert exists (
+    select 1 from cron.test_jobs
+    where job_name = 'no-filters-rate-limit-cleanup'
+      and schedule = '*/15 * * * *'
+      and command like '%delete from public.rpc_rate_limits%'
+  ), 'job pg_cron di pulizia rate limit non configurato';
 end $$;
 set role authenticated;
 
@@ -69,6 +75,13 @@ select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code'
 select set_config('test.uid', :'answeruid', false);
 select public.submit_round_answer(:'code', 'La risposta vincente');
 select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code', 'seconda risposta'));
+do $$
+begin
+  assert (select count(*) from public.rpc_rate_limits
+    where user_id = current_setting('test.uid')::uuid
+      and action_name = 'submit_answer') = 1,
+    'il rate limit non registra l''invio delle risposte';
+end $$;
 do $$
 declare state jsonb := public.get_round_state(current_setting('test.code'));
 begin

@@ -2,6 +2,7 @@
 import { use, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { RoomStatus } from "@/types/game";
+import { GAME_CONFIG } from "@/lib/gameConfig";
 
 interface TVRoom {
   code: string;
@@ -53,7 +54,7 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
       }
     };
     void refresh();
-    const timer = window.setInterval(refresh, 1_000);
+    const timer = window.setInterval(refresh, GAME_CONFIG.tvPollMs);
     return () => {
       active = false;
       window.clearInterval(timer);

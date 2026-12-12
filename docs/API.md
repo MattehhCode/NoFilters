@@ -1,7 +1,8 @@
 # API
 
-Non ci sono endpoint REST propri: il client chiama funzioni Postgres con `supabase.rpc`.
-Richiedono una sessione (anche anonima).
+Il progetto non espone route REST personalizzate. Il browser chiama funzioni PostgreSQL tramite
+`supabase.rpc`; le funzioni che modificano la partita verificano identità, appartenenza e ruolo
+lato database. È richiesta una sessione Supabase, anche anonima.
 
 | Funzione | Parametri | Chi | Effetto |
 |---|---|---|---|
@@ -18,13 +19,21 @@ Richiedono una sessione (anche anonima).
 | `choose_round_winner` | `p_code, p_answer_id` | giudice corrente | sceglie il vincitore, assegna un punto e apre il reveal |
 | `skip_round_winner` | `p_code` | giudice corrente, se non ci sono risposte | apre il reveal senza vincitore né punti |
 
-## Realtime
-Il canale `room:<CODICE>` ascolta le modifiche a `rooms` e `players` e ricarica lo stato.
-Lo stato viene ricaricato anche quando la scheda torna visibile.
-La presenza si considera offline dopo 45 secondi; le stanze senza heartbeat per 24 ore
-vengono eliminate da `pg_cron` ogni 15 minuti.
-Il client interroga `get_round_state` ogni secondo; la deadline e l'accettazione delle risposte
-sono decise dal database, non dall'orologio locale. Quando il giudice apre il reveal, l'host
-può avanzare con `next_round(p_code, p_round)`.
-Se il giudice non invia heartbeat per 45 secondi e l'host è online, `get_round_state` gli
-trasferisce automaticamente il ruolo; un'eventuale risposta dell'host viene rimossa.
+Le domande sono limitate a 300 caratteri, le risposte a 500. Il database accetta una sola
+risposta per giocatore e round; una risposta inviata non può essere modificata. Il timer dura
+90 secondi e la scadenza viene confrontata con l'orologio PostgreSQL.
+
+## Realtime e sincronizzazione
+
+- Il canale `room:<CODICE>` ascolta le modifiche a `rooms` e `players`; il client ricarica lo stato
+  anche quando la scheda torna visibile.
+- Il client aggiorna la presenza ogni 15 secondi; dopo 45 secondi senza heartbeat un giocatore è
+  considerato offline.
+- `get_round_state` viene interrogata ogni secondo e restituisce il tempo rimanente calcolato dal
+  database. I client non decidono autonomamente se una risposta è in tempo.
+- Se il giudice è offline da almeno 45 secondi, l'host online subentra automaticamente. La
+  rotazione mantiene il giudice previsto e rimuove un'eventuale risposta dell'host.
+- `pg_cron` elimina stanze inattive da 24 ore e contatori rate-limit scaduti ogni 15 minuti.
+
+Il rate limit è per identità Supabase, non per indirizzo IP: non sostituisce la protezione DDoS.
+Le richieste che falliscono e annullano una transazione non conservano il contatore.

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ensureUser, supabase } from "./supabase";
 import type { Player, Room } from "@/types/game";
+import { GAME_CONFIG } from "@/lib/gameConfig";
 
 export function useRoom(code: string) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -69,7 +70,7 @@ export function useRoom(code: string) {
       }
     };
     void heartbeat();
-    const timer = window.setInterval(heartbeat, 15_000);
+    const timer = window.setInterval(heartbeat, GAME_CONFIG.heartbeatMs);
     return () => {
       active = false;
       window.clearInterval(timer);

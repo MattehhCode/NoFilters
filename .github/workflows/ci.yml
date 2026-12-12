@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nftest
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run SQL integration suite
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d nftest -v ON_ERROR_STOP=1 \
+            -f supabase/tests/stub_supabase.sql \
+            -f supabase/migrations/20261212063650_new-migration.sql \
+            -f supabase/migrations/20261212081500_resilience_and_tv.sql \
+            -f supabase/migrations/20261212082300_pg_cron_setup.sql \
+            -f supabase/migrations/20261212110000_questions_answers_reveal.sql \
+            -f supabase/migrations/20261212114500_indexes.sql \
+            -f supabase/migrations/20261212131500_rate_limit_maintenance.sql \
+            -f supabase/tests/game_test.sql

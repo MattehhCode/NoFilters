@@ -1,3 +1,5 @@
+import { GAME_CONFIG } from "@/lib/gameConfig";
+
 export type RoomStatus =
   | "lobby"
   | "judge_writing"
@@ -29,7 +31,7 @@ export interface Player {
 }
 
 export function isPlayerOnline(player: Player, now = Date.now()): boolean {
-  return now - Date.parse(player.last_seen_at) < 45_000;
+  return now - Date.parse(player.last_seen_at) < GAME_CONFIG.judgeOfflineSeconds * 1_000;
 }
 
 export const EMOJIS = ["🧃", "👨🏿", "💅", "🤡", "💀", "😭", "🥀", "🐵", "🗿", "🦁"];

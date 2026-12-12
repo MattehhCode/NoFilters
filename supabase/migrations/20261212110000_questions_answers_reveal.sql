@@ -34,6 +34,40 @@ alter table public.game_rounds enable row level security;
 alter table public.round_answers enable row level security;
 revoke all on public.game_rounds, public.round_answers from anon, authenticated;
 
+create table public.rpc_rate_limits (
+  user_id uuid not null,
+  action_name text not null,
+  window_started_at timestamptz not null,
+  request_count int not null default 1,
+  primary key (user_id, action_name)
+);
+alter table public.rpc_rate_limits enable row level security;
+revoke all on public.rpc_rate_limits from anon, authenticated;
+
+create function public.check_rpc_rate_limit(p_action text, p_limit int, p_window interval) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.rpc_rate_limits;
+begin
+  if v_uid is null then raise exception 'Non autenticato'; end if;
+  select * into v_row from public.rpc_rate_limits
+    where user_id = v_uid and action_name = p_action for update;
+  if not found then
+    insert into public.rpc_rate_limits (user_id, action_name, window_started_at, request_count)
+      values (v_uid, p_action, clock_timestamp(), 1);
+  elsif v_row.window_started_at <= clock_timestamp() - p_window then
+    update public.rpc_rate_limits set window_started_at = clock_timestamp(), request_count = 1
+      where user_id = v_uid and action_name = p_action;
+  else
+    if v_row.request_count >= p_limit then
+      raise exception 'Troppe richieste: riprova tra poco';
+    end if;
+    update public.rpc_rate_limits set request_count = request_count + 1
+      where user_id = v_uid and action_name = p_action;
+  end if;
+end $$;
+
 create function public.sync_answer_phase(p_code text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -117,6 +151,7 @@ declare
   v_player uuid;
   v_question text := btrim(p_question);
 begin
+  perform public.check_rpc_rate_limit('submit_question', 10, interval '10 seconds');
   select * into v_room from public.rooms where code = upper(trim(p_code)) for update;
   if not found then raise exception 'Stanza non trovata'; end if;
   select id into v_player from public.players
@@ -145,6 +180,7 @@ declare
   v_answer_id uuid;
   v_answer text := btrim(p_answer);
 begin
+  perform public.check_rpc_rate_limit('submit_answer', 20, interval '10 seconds');
   select * into v_room from public.rooms where code = upper(trim(p_code)) for update;
   if not found then raise exception 'Stanza non trovata'; end if;
   select id into v_player from public.players
@@ -260,6 +296,7 @@ declare
   v_player uuid;
   v_winner uuid;
 begin
+  perform public.check_rpc_rate_limit('choose_winner', 10, interval '10 seconds');
   select * into v_room from public.rooms where code = upper(trim(p_code)) for update;
   if not found then raise exception 'Stanza non trovata'; end if;
   select id into v_player from public.players
@@ -286,6 +323,7 @@ declare
   v_room public.rooms;
   v_player uuid;
 begin
+  perform public.check_rpc_rate_limit('skip_winner', 10, interval '10 seconds');
   select * into v_room from public.rooms where code = upper(trim(p_code)) for update;
   if not found then raise exception 'Stanza non trovata'; end if;
   select id into v_player from public.players
@@ -395,7 +433,8 @@ begin
   );
 end $$;
 
-revoke execute on function public.sync_answer_phase(text), public.sync_offline_judge(text),
+revoke execute on function public.check_rpc_rate_limit(text,int,interval),
+  public.sync_answer_phase(text), public.sync_offline_judge(text),
   public.submit_round_question(text,text), public.submit_round_answer(text,text), public.get_round_state(text),
   public.choose_round_winner(text,uuid), public.skip_round_winner(text)
   from public, anon, authenticated;
