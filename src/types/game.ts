@@ -18,6 +18,6 @@ export interface Player {
   score: number;
 }
 
-export const EMOJIS = ["🦊", "🐼", "🐸", "🦉", "🐯", "🐙", "🦄", "🐵", "🐧", "🦖"];
+export const EMOJIS = ["🧃", "👨🏿", "💅", "🤡", "💀", "😭", "🥀", "🐵", "🗿", "🦁"];
 export const MIN_PLAYERS = 3; // deve coincidere con start_game() nel database
 export const MAX_PLAYERS = 8; // deve coincidere con join_room() nel database
