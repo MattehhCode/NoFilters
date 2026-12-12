@@ -8,7 +8,17 @@ interface TVRoom {
   status: RoomStatus;
   current_round: number;
   total_rounds: number;
+  question: string | null;
+  remaining_seconds: number | null;
+  answer_count: number;
+  eligible_count: number;
   judge: { nickname: string; emoji: string } | null;
+  answers: Array<{
+    text: string;
+    nickname: string;
+    emoji: string;
+    is_winner: boolean;
+  }>;
   players: Array<{
     nickname: string;
     emoji: string;
@@ -43,7 +53,7 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
       }
     };
     void refresh();
-    const timer = window.setInterval(refresh, 5_000);
+    const timer = window.setInterval(refresh, 1_000);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -65,8 +75,43 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
           ) : (
             <>
               <p className="text-3xl text-nf-gray">ROUND {room.current_round} / {room.total_rounds}</p>
-              <h1 className="text-7xl font-black">È IL TURNO DI</h1>
-              <p className="text-6xl font-black text-nf-red">{room.judge?.emoji} {room.judge?.nickname}</p>
+              <p className="text-5xl font-black text-nf-red">{room.judge?.emoji} {room.judge?.nickname}</p>
+              {room.status === "judge_writing" && <h1 className="text-5xl font-black">STA SCRIVENDO LA DOMANDA…</h1>}
+              {room.status === "players_answering" && (
+                <>
+                  <p className="max-w-5xl text-5xl font-bold">{room.question}</p>
+                  <p className="text-7xl font-black text-nf-gold">
+                    {formatTime(room.remaining_seconds ?? 0)}
+                  </p>
+                  <p className="text-2xl">Risposte {room.answer_count}/{room.eligible_count}</p>
+                </>
+              )}
+              {room.status === "judge_review" && (
+                <>
+                  <p className="max-w-5xl text-4xl font-bold">{room.question}</p>
+                  <h1 className="text-5xl font-black">IL GIUDICE STA VALUTANDO…</h1>
+                  <p className="text-2xl">Risposte ricevute: {room.answer_count}</p>
+                </>
+              )}
+              {room.status === "reveal" && (
+                <>
+                  <p className="max-w-5xl text-4xl font-bold">{room.question}</p>
+                  {room.answers.length === 0 ? (
+                    <p className="text-3xl text-nf-gray">Nessuna risposta: nessun punto assegnato.</p>
+                  ) : (
+                    <ul className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+                      {room.answers.map((answer, index) => (
+                        <li key={`${answer.nickname}-${index}`} className={`rounded-2xl border p-5 text-2xl ${
+                          answer.is_winner ? "border-nf-gold text-nf-gold" : "border-nf-red/40"
+                        }`}>
+                          <p>{answer.is_winner && "🏆 "}{answer.text}</p>
+                          <p className="mt-2 text-base">{answer.emoji} {answer.nickname}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
             </>
           )}
           <ul className="grid w-full grid-cols-2 gap-4 md:grid-cols-4">
@@ -78,7 +123,7 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
                 <p className={`text-sm ${player.online ? "text-green-400" : "text-nf-gray"}`}>
                   {player.online ? "ONLINE" : "OFFLINE"}
                 </p>
-                {room.status === "ended" && <p className="mt-2 text-nf-gold">{player.score} punti</p>}
+                <p className="mt-2 text-nf-gold">{player.score} punti</p>
               </li>
             ))}
           </ul>
@@ -86,4 +131,10 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
       )}
     </section>
   );
+}
+
+function formatTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }

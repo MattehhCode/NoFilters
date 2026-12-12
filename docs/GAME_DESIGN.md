@@ -3,8 +3,8 @@
 ## Flusso completo (obiettivo)
 `lobby → judge_writing → players_answering → judge_review → reveal → next_round → final_results`
 
-## Implementato nella settimana 1-2
-`lobby → judge_writing → (avanzamento manuale dell'host) → ended`
+## Implementato (settimane 1-4)
+`lobby → judge_writing → players_answering → judge_review → reveal → (prossimo round o classifica finale)`
 
 - Chi crea la stanza è l'host e gioca anche lui.
 - Codice di 4 caratteri, senza quelli ambigui (0/O, 1/I/L).
@@ -16,6 +16,15 @@
   al giocatore online da più tempo e i giudici offline vengono saltati.
 - Le stanze senza attività per 24 ore vengono rimosse ogni 15 minuti.
 - Il link TV mostra lo stato della partita in sola lettura tramite token casuale.
+- Il giudice scrive una domanda libera (1-300 caratteri); gli altri giocatori inviano una risposta
+  ciascuno (1-500 caratteri), senza poterla modificare o vedere le risposte altrui.
+- Il timer di 90 secondi parte quando il database accetta la domanda. Il database rifiuta risposte
+  dopo la scadenza; quando tutti rispondono o il tempo termina, il round passa alla valutazione.
+- Il giudice sceglie una risposta anonima; la fase reveal mostra autori e vincitore e assegna un punto.
+- Se non arriva nessuna risposta, il giudice può aprire il reveal senza vincitore e senza punti.
+- Se il giudice è offline da almeno 45 secondi, l'host online può subentrare; l'eventuale risposta
+  già inviata dall'host viene rimossa perché non può giudicare se stesso.
+- L'host avanza al round successivo dopo il reveal. La classifica finale mostra i punti accumulati.
 
 ## Limiti noti
 - Se tutti i browser si chiudono, la partita resta in pausa fino al rientro di un giocatore.

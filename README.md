@@ -2,8 +2,8 @@
 
 Party game per browser: un giudice a turno fa la domanda, gli altri rispondono.
 
-**Stato: settimana 1-2.** Ci sono lobby, ingresso con codice o QR e rotazione dei giudici.
-Domande, risposte, timer e punteggi **non ci sono ancora** (vedi [docs/ROADMAP.md](docs/ROADMAP.md)).
+**Stato: settimana 1-4.** Sono disponibili lobby, ingresso con codice o QR, rotazione dei giudici,
+domande, risposte, timer server-side, scelta anonima e reveal (vedi [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 ## Avvio
 

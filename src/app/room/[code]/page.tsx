@@ -52,15 +52,22 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
           router.push("/");
         })} />
     );
-  } else if (room.status === "judge_writing") {
+  } else if (room.status !== "ended") {
     content = (
-      <Turn room={room} players={players} me={me}
-        onNext={() => run(() => rpc("next_round", { p_code: code, p_round: room.current_round }))} />
+      <Turn room={room} players={players} onRoomRefresh={refresh} />
     );
   } else {
     content = (
       <>
         <p className="text-2xl font-bold">Partita finita 🏁</p>
+        <section className="card w-full">
+          <h2 className="mb-3 text-xl font-bold">Classifica finale</h2>
+          <ol className="space-y-2">
+            {[...players].sort((a, b) => b.score - a.score).map((player) => (
+              <li key={player.id}>{player.emoji} {player.nickname} — {player.score} punti</li>
+            ))}
+          </ol>
+        </section>
         <Link href="/" className="btn text-center">Nuova partita</Link>
       </>
     );

@@ -1,4 +1,10 @@
-export type RoomStatus = "lobby" | "judge_writing" | "ended";
+export type RoomStatus =
+  | "lobby"
+  | "judge_writing"
+  | "players_answering"
+  | "judge_review"
+  | "reveal"
+  | "ended";
 
 export interface Room {
   code: string;

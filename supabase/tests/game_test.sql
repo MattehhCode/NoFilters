@@ -42,23 +42,121 @@ select pg_temp.fails(format('select public.lock_as_host(%L)', :'code'));
 select pg_temp.as_user(1);
 select public.start_game(:'code');
 select public.heartbeat_room(:'code');
+select set_config('test.first_judge',
+  (select current_judge_id::text from public.rooms where code = :'code'), false);
+select user_id as judgeuid from public.players
+where id = (select current_judge_id from public.rooms where code = :'code') \gset
+select set_config('test.uid', :'judgeuid', false);
+select public.heartbeat_room(:'code');
+select public.submit_round_question(:'code', 'Qual e la tua risposta?');
+do $$
+declare state jsonb := public.get_round_state(current_setting('test.code'));
+begin
+  assert state->>'status' = 'players_answering', 'la domanda non avvia le risposte';
+  assert state->>'question' = 'Qual e la tua risposta?', 'la domanda non viene salvata';
+  assert (state->>'remaining_seconds')::int between 85 and 90, 'timer server non inizializzato a 90 secondi';
+end $$;
+select user_id as answeruid from public.players
+where room_code = :'code' and id <> (select current_judge_id from public.rooms where code = :'code')
+order by joined_at limit 1 \gset
+select user_id as missinguid from public.players
+where room_code = :'code'
+  and id <> (select current_judge_id from public.rooms where code = :'code')
+  and user_id <> :'answeruid'::uuid
+limit 1 \gset
+select set_config('test.uid', :'judgeuid', false);
+select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code', 'judge answer'));
+select set_config('test.uid', :'answeruid', false);
+select public.submit_round_answer(:'code', 'La risposta vincente');
+select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code', 'seconda risposta'));
+do $$
+declare state jsonb := public.get_round_state(current_setting('test.code'));
+begin
+  assert state->>'status' = 'players_answering', 'round chiuso prima della deadline';
+  assert state->>'my_answer' = 'La risposta vincente', 'la risposta del giocatore non viene conservata';
+  assert jsonb_array_length(state->'answers') = 0, 'un giocatore vede le risposte altrui';
+end $$;
+reset role;
+update public.game_rounds set answer_deadline_at = now() - interval '1 second'
+where room_code = :'code' and round_number = 1;
+set role authenticated;
+select set_config('test.uid', :'judgeuid', false);
+select public.get_round_state(:'code');
+select set_config('test.uid', :'missinguid', false);
+select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code', 'Troppo tardi'));
+do $$
+declare state jsonb := public.get_round_state(current_setting('test.code'));
+begin
+  assert state->>'status' = 'judge_review', 'il timer scaduto non apre la valutazione';
+  assert jsonb_array_length(state->'answers') = 0, 'un non giudice vede le risposte in valutazione';
+end $$;
+select set_config('test.uid', :'judgeuid', false);
+do $$
+declare state jsonb := public.get_round_state(current_setting('test.code'));
+begin
+  assert state->>'status' = 'judge_review', 'il round non attende la valutazione';
+  assert jsonb_array_length(state->'answers') = 1, 'il giudice non riceve tutte le risposte anonime';
+  assert state->'answers'->0->>'text' = 'La risposta vincente', 'contenuto risposta errato';
+  assert not (state->'answers'->0 ? 'nickname'), 'l''identita deve restare anonima durante la valutazione';
+end $$;
+select pg_temp.fails(format('select public.skip_round_winner(%L)', :'code'));
+select (public.get_round_state(:'code')->'answers'->0->>'id') as winnerid \gset
+select set_config('test.uid', :'answeruid', false);
+select pg_temp.fails(format('select public.choose_round_winner(%L, %L)', :'code', :'winnerid'));
+select set_config('test.uid', :'judgeuid', false);
+select public.choose_round_winner(:'code', :'winnerid');
+select public.choose_round_winner(:'code', :'winnerid'); -- chiamata duplicata non duplica il punto
+select set_config('test.uid', :'answeruid', false);
+do $$
+begin
+  assert (select score from public.players where user_id = current_setting('test.uid')::uuid) = 1,
+    'la risposta vincente assegna esattamente un punto';
+  assert (public.get_round_state(current_setting('test.code'))->'answers'->0->>'nickname') is not null,
+    'il reveal non mostra il nome del rispondente';
+end $$;
+select pg_temp.fails(format('select public.next_round(%L, 1)', :'code')); -- non host
+select pg_temp.as_user(1);
+select public.next_round(:'code', 1);
 select tv_token as tvtoken from public.rooms where code = :'code' \gset
 select pg_temp.as_user(99);
 select public.view_room_tv(:'tvtoken');
 select pg_temp.as_user(1);
 do $$
-declare c text := current_setting('test.code'); seen uuid[] := '{}'; r public.rooms; first_judge uuid;
+declare
+  c text := current_setting('test.code');
+  seen uuid[] := '{}';
+  r public.rooms;
+  judge_user uuid;
+  host_user uuid;
+  answer_player record;
+  state jsonb;
 begin
-  for i in 1..10 loop
+  for i in 2..10 loop
     select * into r from public.rooms where code = c;
     assert r.current_round = i and r.status = 'judge_writing', 'round errato';
-    if i = 1 then first_judge := r.current_judge_id; end if;
     if i <= 3 then seen := seen || r.current_judge_id; end if;
-    if i = 4 then assert r.current_judge_id = first_judge, 'la rotazione non riparte'; end if;
+    select user_id into judge_user from public.players where id = r.current_judge_id;
+    select user_id into host_user from public.players where id = r.host_id;
+    perform set_config('test.uid', judge_user::text, false);
+    perform public.heartbeat_room(c);
+    perform public.submit_round_question(c, format('Question %s', i));
+    for answer_player in
+      select user_id from public.players where room_code = c and id <> r.current_judge_id
+    loop
+      perform set_config('test.uid', answer_player.user_id::text, false);
+      perform public.heartbeat_room(c);
+      perform public.submit_round_answer(c, format('Answer %s', i));
+    end loop;
+    perform set_config('test.uid', judge_user::text, false);
+    state := public.get_round_state(c);
+    assert state->>'status' = 'judge_review', 'invio di tutte le risposte non apre la valutazione';
+    perform public.choose_round_winner(c, (state->'answers'->0->>'id')::uuid);
+    perform set_config('test.uid', host_user::text, false);
     perform public.next_round(c, i);
-    perform public.next_round(c, i);  -- doppio click ignorato
+    perform public.next_round(c, i); -- un doppio click non salta il round
   end loop;
-  assert (select count(distinct x) from unnest(seen) x) = 3, 'giudici ripetuti';
+  assert (select count(distinct x) from unnest(seen || current_setting('test.first_judge')::uuid) x) = 3,
+    'la rotazione non riparte dal primo giudice';
   assert (select status from public.rooms where code = c) = 'ended', 'non terminata';
 end $$;
 select pg_temp.as_user(4);
@@ -84,4 +182,100 @@ do $$ begin
 end $$;
 select pg_temp.as_user(10);
 select public.leave_room(:'c2');
+
+-- Host takeover quando il giudice è offline, seguito da un round senza risposte.
+select pg_temp.as_user(20);
+select public.create_room('Host originario', 'x') as c3 \gset
+select pg_temp.as_user(21);
+select public.join_room(:'c3', 'Giocatore 21', 'x');
+select pg_temp.as_user(22);
+select public.join_room(:'c3', 'Giocatore 22', 'x');
+select pg_temp.as_user(20);
+select public.start_game(:'c3');
+select user_id as scheduled_judge_uid from public.players
+where id = (select current_judge_id from public.rooms where code = :'c3') \gset
+reset role;
+update public.rooms set total_rounds = 2,
+  host_id = (select id from public.players
+    where room_code = :'c3' and user_id <> :'scheduled_judge_uid'::uuid
+    order by joined_at limit 1)
+where code = :'c3';
+select user_id as takeover_uid from public.players
+where id = (select host_id from public.rooms where code = :'c3') \gset
+select user_id as remaining_uid from public.players
+where room_code = :'c3'
+  and user_id <> :'scheduled_judge_uid'::uuid
+  and user_id <> :'takeover_uid'::uuid
+limit 1 \gset
+update public.players set last_seen_at = now()
+where room_code = :'c3' and user_id = :'takeover_uid'::uuid;
+update public.players set last_seen_at = now()
+where room_code = :'c3' and user_id = :'scheduled_judge_uid'::uuid;
+set role authenticated;
+select set_config('test.code', :'c3', false);
+select set_config('test.uid', :'scheduled_judge_uid', false);
+select public.heartbeat_room(:'c3');
+select public.submit_round_question(:'c3', 'Domanda prima della disconnessione');
+select set_config('test.uid', :'takeover_uid', false);
+select public.heartbeat_room(:'c3');
+select public.submit_round_answer(:'c3', 'Risposta host da rimuovere');
+reset role;
+update public.players set last_seen_at = now() - interval '1 minute'
+where room_code = :'c3' and user_id = :'scheduled_judge_uid'::uuid;
+set role authenticated;
+select set_config('test.uid', :'takeover_uid', false);
+do $$
+declare state jsonb := public.get_round_state(current_setting('test.code'));
+begin
+  assert (state->>'is_judge')::boolean, 'l''host online non subentra al giudice offline';
+  assert (select current_judge_id = host_id from public.rooms
+    where code = current_setting('test.code')), 'il takeover non assegna il ruolo all''host';
+  assert (select count(*) from public.round_answers
+    where room_code = current_setting('test.code') and round_number = 1) = 0,
+    'la risposta del nuovo giudice non è stata rimossa';
+end $$;
+select set_config('test.uid', :'remaining_uid', false);
+select public.heartbeat_room(:'c3');
+select public.submit_round_answer(:'c3', 'Risposta del giocatore rimasto');
+select set_config('test.uid', :'takeover_uid', false);
+select (public.get_round_state(:'c3')->'answers'->0->>'id') as takeover_winner_id \gset
+select public.choose_round_winner(:'c3', :'takeover_winner_id');
+select sum(score) as score_before_empty_round from public.players
+where room_code = :'c3' \gset
+select set_config('test.score_before_empty_round', :'score_before_empty_round', false);
+reset role;
+update public.players set last_seen_at = now()
+where room_code = :'c3';
+set role authenticated;
+select set_config('test.uid', :'takeover_uid', false);
+select public.next_round(:'c3', 1);
+select user_id as empty_round_judge_uid from public.players
+where id = (select current_judge_id from public.rooms where code = :'c3') \gset
+select set_config('test.uid', :'empty_round_judge_uid', false);
+select public.heartbeat_room(:'c3');
+select public.submit_round_question(:'c3', 'Domanda senza risposte');
+reset role;
+update public.game_rounds set answer_deadline_at = now() - interval '1 second'
+where room_code = :'c3' and round_number = 2;
+set role authenticated;
+select set_config('test.uid', :'empty_round_judge_uid', false);
+do $$ begin
+  assert (select jsonb_array_length(public.get_round_state(current_setting('test.code'))->'answers')) = 0,
+    'il round senza risposte non è vuoto';
+  assert (public.get_round_state(current_setting('test.code'))->>'status') = 'judge_review',
+    'il round vuoto non arriva alla valutazione';
+end $$;
+select public.skip_round_winner(:'c3');
+do $$ begin
+  assert (public.get_round_state(current_setting('test.code'))->>'status') = 'reveal',
+    'il round vuoto non apre il reveal';
+  assert (select sum(score) from public.players where room_code = current_setting('test.code')) =
+    current_setting('test.score_before_empty_round')::int, 'il reveal vuoto assegna punti';
+end $$;
+select set_config('test.uid', :'takeover_uid', false);
+select public.next_round(:'c3', 2);
+do $$ begin
+  assert (select status from public.rooms where code = current_setting('test.code')) = 'ended',
+    'la partita non termina dopo il round finale';
+end $$;
 \echo TUTTI I TEST SUPERATI
