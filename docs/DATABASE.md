@@ -20,11 +20,14 @@ Host e giudice sono indicati solo in `rooms` (niente flag duplicati in `players`
 - `pg_cron` rimuove le stanze inattive da 24 ore.
 
 ## Test (su un Postgres locale vuoto, non su Supabase)
+
+Richiedono PostgreSQL, `createdb` e `psql`. Crea un database usa-e-getta e poi esegui
+il comando npm:
+
 ```bash
 createdb nftest
-psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql \
-  -f supabase/migrations/20261212063650_new-migration.sql \
-  -f supabase/migrations/20261212081500_resilience_and_tv.sql \
-  -f supabase/migrations/20261212082300_pg_cron_setup.sql \
-  -f supabase/tests/game_test.sql
+npm run test:db
 ```
+
+Il test crea ruoli e una publication e non è progettato per essere eseguito su Supabase
+o su database con dati preesistenti. Per rieseguirlo, prepara un nuovo database vuoto.

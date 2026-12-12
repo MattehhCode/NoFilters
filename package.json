@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:db": "psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261212063650_new-migration.sql -f supabase/migrations/20261212081500_resilience_and_tv.sql -f supabase/migrations/20261212082300_pg_cron_setup.sql -f supabase/tests/game_test.sql"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
