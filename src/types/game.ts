@@ -2,6 +2,8 @@ export type RoomStatus = "lobby" | "judge_writing" | "ended";
 
 export interface Room {
   code: string;
+  tv_token: string;
+  last_activity_at: string;
   host_id: string | null;
   status: RoomStatus;
   current_round: number;
@@ -16,6 +18,12 @@ export interface Player {
   nickname: string;
   emoji: string;
   score: number;
+  joined_at: string;
+  last_seen_at: string;
+}
+
+export function isPlayerOnline(player: Player, now = Date.now()): boolean {
+  return now - Date.parse(player.last_seen_at) < 45_000;
 }
 
 export const EMOJIS = ["🧃", "👨🏿", "💅", "🤡", "💀", "😭", "🥀", "🐵", "🗿", "🦁"];

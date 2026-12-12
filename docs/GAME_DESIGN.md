@@ -12,9 +12,11 @@
 - All'avvio l'ordine dei giudici viene mescolato una volta, poi ruota in cerchio per 10 round.
 - Non si entra a partita iniziata. Chi ha già un posto rientra ricaricando la pagina.
 - Se l'host esce dalla lobby, il ruolo passa al giocatore entrato per primo.
+- Un heartbeat ogni 15 secondi mantiene la presenza; dopo 45 secondi l'host è trasferito
+  al giocatore online da più tempo e i giudici offline vengono saltati.
+- Le stanze senza attività per 24 ore vengono rimosse ogni 15 minuti.
+- Il link TV mostra lo stato della partita in sola lettura tramite token casuale.
 
 ## Limiti noti
-- Se l'host chiude il browser a partita iniziata, nessun altro può far avanzare i turni.
-- Un giocatore disconnesso resta in rotazione.
-- Le stanze abbandonate non vengono cancellate automaticamente.
-- La schermata TV separata non c'è ancora.
+- Se tutti i browser si chiudono, la partita resta in pausa fino al rientro di un giocatore.
+- La pulizia programmata richiede `pg_cron`, abilitato dalla migrazione se disponibile nel progetto.

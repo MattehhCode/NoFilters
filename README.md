@@ -11,7 +11,7 @@ Serve Node.js 20.9 o superiore e un progetto [Supabase](https://supabase.com).
 
 1. `npm install`
 2. In Supabase: **Authentication → Sign In / Providers → abilita "Allow anonymous sign-ins"**.
-3. In **SQL Editor** incolla ed esegui `supabase/migrations/001_initial_schema.sql` (una sola volta).
+3. In **SQL Editor** esegui, in ordine, tutti i file in `supabase/migrations/`.
 4. `cp .env.example .env.local` e inserisci URL e chiave anon/publishable. Mai la chiave `service_role`.
 5. `npm run dev` e apri http://localhost:3000
 
@@ -25,7 +25,7 @@ Serve Node.js 20.9 o superiore e un progetto [Supabase](https://supabase.com).
 ## Struttura
 
 ```
-src/app/            pagine (home e /room/[code])
+src/app/            pagine (home, /room/[code] e /tv/[token])
 src/components/     Lobby, Turn, ProfileForm, Logo
 src/lib/            client Supabase e hook useRoom
 src/types/          tipi e costanti
@@ -37,3 +37,9 @@ docs/               documentazione
 
 [Design](docs/GAME_DESIGN.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) ·
 [Componenti](docs/COMPONENTS.md) · [Roadmap](docs/ROADMAP.md)
+
+Le stanze usano heartbeat e passaggio host automatico; quelle inattive da 24 ore
+vengono rimosse ogni 15 minuti tramite `pg_cron`. La migrazione dedicata abilita
+l'estensione se disponibile nel progetto e configura il job; se non lo è, segnala
+esplicitamente di abilitarla in Supabase. La vista TV è raggiungibile dal link
+condivisibile presente nella lobby e durante la partita.

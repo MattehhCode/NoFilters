@@ -57,5 +57,24 @@ export function useRoom(code: string) {
     };
   }, [code, isMember, refresh]);
 
+  useEffect(() => {
+    if (!isMember) return;
+    let active = true;
+    const heartbeat = async () => {
+      try {
+        const { error } = await supabase().rpc("heartbeat_room", { p_code: code });
+        if (active && error) setError(error.message);
+      } catch (e) {
+        if (active) setError((e as Error).message);
+      }
+    };
+    void heartbeat();
+    const timer = window.setInterval(heartbeat, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [code, isMember]);
+
   return { room, players, me, loading, error, refresh };
 }

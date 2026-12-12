@@ -4,6 +4,7 @@
 |---|---|---|
 | `Logo` | nessuna | titolo |
 | `ProfileForm` | `submitLabel, onSubmit(nickname, emoji)` | scelta di nickname ed emoji |
-| `Lobby` | `room, players, me, onStart, onLeave` | codice, QR, giocatori, avvio |
-| `Turn` | `room, players, me, onNext` | giudice di turno e avanzamento |
+| `Lobby` | `room, players, me, onStart, onLeave` | codice, QR, presenza, avvio e link TV |
+| `Turn` | `room, players, me, onNext` | giudice di turno, presenza e avanzamento |
 | `useRoom(code)` | `room, players, me, loading, error, refresh` | stato sincronizzato della stanza |
+| `/tv/[token]` | token TV nell'URL | schermo pubblico in sola lettura, aggiornato ogni 5 secondi |

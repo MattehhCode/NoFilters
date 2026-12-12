@@ -9,6 +9,17 @@ begin
   raise exception 'doveva fallire: %', q;
 end $$;
 
+reset role;
+do $$ begin
+  assert exists (
+    select 1 from cron.test_jobs
+    where job_name = 'no-filters-room-cleanup'
+      and schedule = '*/15 * * * *'
+      and command like '%delete from public.rooms%'
+  ), 'job pg_cron di pulizia non configurato';
+end $$;
+set role authenticated;
+
 select pg_temp.as_user(1);
 select public.create_room('Marco', '🦊') as code \gset
 select set_config('test.code', :'code', false);
@@ -30,6 +41,11 @@ select pg_temp.fails(format('select public.lock_as_host(%L)', :'code'));
 
 select pg_temp.as_user(1);
 select public.start_game(:'code');
+select public.heartbeat_room(:'code');
+select tv_token as tvtoken from public.rooms where code = :'code' \gset
+select pg_temp.as_user(99);
+select public.view_room_tv(:'tvtoken');
+select pg_temp.as_user(1);
 do $$
 declare c text := current_setting('test.code'); seen uuid[] := '{}'; r public.rooms; first_judge uuid;
 begin
@@ -55,12 +71,17 @@ do $$ begin end $$;
 select pg_temp.as_user(n), public.join_room(:'c2', 'P' || n, 'x') from generate_series(11, 17) n;
 select pg_temp.as_user(18);
 select pg_temp.fails(format('select public.join_room(%L, ''P18'', ''x'')', :'c2'));
-select pg_temp.as_user(10);
-select public.leave_room(:'c2');
+reset role;
+update public.players set last_seen_at = now() - interval '1 minute'
+  where room_code = :'c2' and user_id = '00000000-0000-0000-0000-000000000010';
+set role authenticated;
 select pg_temp.as_user(11);
+select public.heartbeat_room(:'c2');
 select set_config('test.code', :'c2', false);
 do $$ begin
   assert (select p.nickname from public.rooms r join public.players p on p.id = r.host_id
-          where r.code = current_setting('test.code')) = 'P11', 'host non trasferito';
+          where r.code = current_setting('test.code')) = 'P11', 'heartbeat non trasferisce l''host';
 end $$;
+select pg_temp.as_user(10);
+select public.leave_room(:'c2');
 \echo TUTTI I TEST SUPERATI

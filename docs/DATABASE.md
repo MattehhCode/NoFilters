@@ -1,11 +1,13 @@
 # Database
 
-Schema: `supabase/migrations/001_initial_schema.sql`.
+Schema iniziale: `supabase/migrations/20261212063650_new-migration.sql`.
+Migrazione di affidabilità e vista TV: `supabase/migrations/20261212081500_resilience_and_tv.sql`.
+Setup `pg_cron` e pulizia programmata: `supabase/migrations/20261212082300_pg_cron_setup.sql`.
 
 | Tabella | Contenuto |
 |---|---|
-| `rooms` | codice, host, stato, round corrente e totale, giudice corrente |
-| `players` | stanza, utente anonimo, nickname (unico nella stanza), emoji, punteggio |
+| `rooms` | codice, token TV, host, stato, round corrente e totale, giudice corrente, ultima attività |
+| `players` | stanza, utente anonimo, nickname (unico nella stanza), emoji, punteggio, ultimo heartbeat |
 | `judge_rotation` | ordine dei giudici di ogni stanza |
 
 Host e giudice sono indicati solo in `rooms` (niente flag duplicati in `players`).
@@ -14,10 +16,15 @@ Host e giudice sono indicati solo in `rooms` (niente flag duplicati in `players`
 - Row Level Security attiva: si legge solo la stanza di cui si fa parte.
 - Nessuna scrittura diretta dal client: tutto passa da funzioni `security definer` che controllano le regole.
 - Realtime attivo su `rooms` e `players`.
+- Il token TV concede solo lettura dei dati essenziali della stanza.
+- `pg_cron` rimuove le stanze inattive da 24 ore.
 
 ## Test (su un Postgres locale vuoto, non su Supabase)
 ```bash
 createdb nftest
 psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql \
-  -f supabase/migrations/001_initial_schema.sql -f supabase/tests/game_test.sql
+  -f supabase/migrations/20261212063650_new-migration.sql \
+  -f supabase/migrations/20261212081500_resilience_and_tv.sql \
+  -f supabase/migrations/20261212082300_pg_cron_setup.sql \
+  -f supabase/tests/game_test.sql
 ```
