@@ -16,6 +16,10 @@ Il workflow `Deploy` viene eseguito su `main` o manualmente. Richiede i seguenti
 - `VERCEL_PROJECT_ID`
 - `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (opzionali)
 
+Poiché il job usa l'ambiente GitHub `production`, configura questi valori in
+**Settings → Environments → production → Environment secrets**. Il workflow verifica
+i sei secret obbligatori all'inizio e segnala i nomi mancanti prima di avviare build o deploy.
+
 Il workflow installa, controlla e builda prima l'applicazione; poi collega il progetto Supabase,
 mostra il dry run e applica le migrazioni; infine pubblica su Vercel. Se i controlli o le
 migrazioni falliscono, il deploy applicativo non parte. Mantieni le migrazioni compatibili con

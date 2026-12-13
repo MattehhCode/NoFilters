@@ -75,6 +75,7 @@ select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code'
 select set_config('test.uid', :'answeruid', false);
 select public.submit_round_answer(:'code', 'La risposta vincente');
 select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code', 'seconda risposta'));
+reset role;
 do $$
 begin
   assert (select count(*) from public.rpc_rate_limits
@@ -82,6 +83,7 @@ begin
       and action_name = 'submit_answer') = 1,
     'il rate limit non registra l''invio delle risposte';
 end $$;
+set role authenticated;
 do $$
 declare state jsonb := public.get_round_state(current_setting('test.code'));
 begin
