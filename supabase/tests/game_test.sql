@@ -239,6 +239,7 @@ update public.players set last_seen_at = now() - interval '1 minute'
 where room_code = :'c3' and user_id = :'scheduled_judge_uid'::uuid;
 set role authenticated;
 select set_config('test.uid', :'takeover_uid', false);
+reset role;
 do $$
 declare state jsonb := public.get_round_state(current_setting('test.code'));
 begin
@@ -249,6 +250,7 @@ begin
     where room_code = current_setting('test.code') and round_number = 1) = 0,
     'la risposta del nuovo giudice non è stata rimossa';
 end $$;
+set role authenticated;
 select set_config('test.uid', :'remaining_uid', false);
 select public.heartbeat_room(:'c3');
 select public.submit_round_answer(:'c3', 'Risposta del giocatore rimasto');
