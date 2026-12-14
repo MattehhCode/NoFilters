@@ -19,6 +19,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   `connect-src 'self' ${supabaseOrigin} ${supabaseRealtimeOrigin} https://*.ingest.sentry.io`,
+  "frame-src 'self' https://www.youtube-nocookie.com",
   "font-src 'self'",
 ].join("; ");
 

@@ -1,4 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { getYouTubeVideoId } from "../../src/lib/youtube";
+
+test("YouTube background accepts supported video links and rejects other hosts", () => {
+  expect(getYouTubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+  expect(getYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+  expect(getYouTubeVideoId("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
+  expect(getYouTubeVideoId("javascript:alert(1)")).toBeNull();
+});
 
 test("home renders the profile form and join form", async ({ page }) => {
   await page.goto("/");

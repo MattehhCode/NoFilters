@@ -12,6 +12,7 @@ lato database. È richiesta una sessione Supabase, anche anonima.
 | `start_game` | `p_code` | host | mescola i giudici, avvia il round 1 |
 | `next_round` | `p_code, p_round` | host | passa al giudice successivo o chiude la partita |
 | `heartbeat_room` | `p_code` | membro | aggiorna la presenza e trasferisce l'host inattivo |
+| `set_room_youtube_video` | `p_code, p_video_id` | host | imposta o rimuove il video YouTube condiviso |
 | `view_room_tv` | `p_token` | token TV | restituisce i dati essenziali in sola lettura |
 | `submit_round_question` | `p_code, p_question` | giudice corrente | salva la domanda e avvia il timer server-side di 90 secondi |
 | `submit_round_answer` | `p_code, p_answer` | giocatore, escluso il giudice | invia una sola risposta prima della deadline |
@@ -34,6 +35,8 @@ risposta per giocatore e round; una risposta inviata non può essere modificata.
 - Se il giudice è offline da almeno 45 secondi, l'host online subentra automaticamente. La
   rotazione mantiene il giudice previsto e rimuove un'eventuale risposta dell'host.
 - `pg_cron` elimina stanze inattive da 24 ore e contatori rate-limit scaduti ogni 15 minuti.
+- Il video di sottofondo è scelto dall'host e condiviso tramite lo stato della stanza; ogni browser
+  avvia la riproduzione con il proprio player YouTube, perché i browser possono bloccare l'autoplay.
 
 Il rate limit è per identità Supabase, non per indirizzo IP: non sostituisce la protezione DDoS.
 Le richieste che falliscono e annullano una transazione non conservano il contatore.

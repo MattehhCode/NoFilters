@@ -3,12 +3,14 @@ import { use, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { RoomStatus } from "@/types/game";
 import { GAME_CONFIG } from "@/lib/gameConfig";
+import { YouTubePlayer } from "@/components/YouTubePlayer";
 
 interface TVRoom {
   code: string;
   status: RoomStatus;
   current_round: number;
   total_rounds: number;
+  youtube_video_id: string | null;
   question: string | null;
   remaining_seconds: number | null;
   answer_count: number;
@@ -68,6 +70,7 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
       {room && (
         <div className="flex w-full max-w-6xl flex-col items-center gap-8">
           <p className="text-2xl font-bold tracking-widest text-nf-gray">STANZA {room.code}</p>
+          <YouTubePlayer videoId={room.youtube_video_id} />
           {error && <p role="alert" className="text-nf-red">{error}</p>}
           {room.status === "ended" ? (
             <h1 className="text-7xl font-black text-nf-gold">PARTITA FINITA 🏁</h1>

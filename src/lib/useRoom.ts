@@ -27,9 +27,9 @@ export function useRoom(code: string) {
       setPlayers((p.data ?? []) as Player[]);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      if (request === latest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [code]);
 

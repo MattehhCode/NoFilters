@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Lobby } from "@/components/Lobby";
 import { Logo } from "@/components/Logo";
 import { ProfileForm } from "@/components/ProfileForm";
+import { RoomYouTube } from "@/components/RoomYouTube";
 import { Turn } from "@/components/Turn";
 import { rpc } from "@/lib/supabase";
 import { useRoom } from "@/lib/useRoom";
@@ -23,6 +24,11 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     } catch (e) {
       setActionError((e as Error).message);
     }
+  }
+
+  async function saveYouTubeVideo(videoId: string | null) {
+    await rpc("set_room_youtube_video", { p_code: code, p_video_id: videoId });
+    await refresh();
   }
 
   let content;
@@ -76,6 +82,13 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
   return (
     <>
       <Logo />
+      {room && me && room.status !== "ended" && (
+        <RoomYouTube
+          videoId={room.youtube_video_id}
+          isHost={room.host_id === me.id}
+          onSave={saveYouTubeVideo}
+        />
+      )}
       {content}
       {(error || actionError) && <p role="alert" className="text-nf-red">{error || actionError}</p>}
     </>

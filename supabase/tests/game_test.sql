@@ -40,6 +40,22 @@ select pg_temp.as_user(3);
 select pg_temp.fails(format('select public.join_room(%L, ''marco'', ''x'')', :'code'));
 select public.join_room(:'code', 'Luca', '🐸');
 
+select pg_temp.as_user(1);
+select public.set_room_youtube_video(:'code', 'dQw4w9WgXcQ');
+select pg_temp.as_user(2);
+select pg_temp.fails(format('select public.set_room_youtube_video(%L, %L)', :'code', 'dQw4w9WgXcQ'));
+select pg_temp.as_user(1);
+select pg_temp.fails(format('select public.set_room_youtube_video(%L, %L)', :'code', 'invalid'));
+select pg_temp.fails(format(
+  'select public.set_room_youtube_video(%L, %L)', :'code', 'dQw4w9WgXcQ' || chr(10)
+));
+select public.set_room_youtube_video(:'code', null);
+select public.set_room_youtube_video(:'code', 'dQw4w9WgXcQ');
+do $$ begin
+  assert (select youtube_video_id from public.rooms where code = current_setting('test.code')) = 'dQw4w9WgXcQ',
+    'l''host non salva il video YouTube';
+end $$;
+
 select pg_temp.as_user(99);
 do $$ begin assert (select count(*) from public.players) = 0, 'un estraneo non deve leggere'; end $$;
 select pg_temp.fails('update public.rooms set status = ''ended''');
@@ -135,6 +151,11 @@ select public.next_round(:'code', 1);
 select tv_token as tvtoken from public.rooms where code = :'code' \gset
 select pg_temp.as_user(99);
 select public.view_room_tv(:'tvtoken');
+select set_config('test.tvtoken', :'tvtoken', false);
+do $$ begin
+  assert public.view_room_tv(current_setting('test.tvtoken')::uuid)->>'youtube_video_id' = 'dQw4w9WgXcQ',
+    'la vista TV non restituisce il video selezionato';
+end $$;
 select pg_temp.as_user(1);
 do $$
 declare
