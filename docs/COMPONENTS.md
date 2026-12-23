@@ -2,12 +2,13 @@
 
 | Elemento | Props / valore | Ruolo |
 |---|---|---|
-| `AccountPanel` | nessuna | registrazione ospite con email verificata, password e accesso account |
+| `Home` | nessuna | crea o raggiunge una stanza; mostra istruzioni e accesso account opzionale |
+| `AccountPanel` | nessuna | account ospite, verifica email, password e accesso da pannello compatto |
 | `Logo` | nessuna | titolo |
 | `ProfileForm` | `submitLabel, onSubmit(nickname, emoji)` | scelta di nickname ed emoji |
-| `Lobby` | `room, players, me, onStart, onLeave, onRoomRefresh` | codice, QR, presenza, selezione dei mazzi, avvio e link TV |
+| `Lobby` | `room, players, me, onStart, onLeave, onRoomRefresh` | codice copiabile, QR, presenza, mazzi nel pannello rapido, avvio, TV e uscita |
 | `Turn` | `room, players, onRoomRefresh` | dado e rilancio, seconda chance, tempo extra, risposte, selezione anonima, reveal e avanzamento |
-| `RoomMedia` | `mediaUrl, isHost, onSave` | configura un link audio diretto o YouTube condiviso nella stanza |
+| `RoomMedia` | `mediaUrl, isHost, onSave` | pannello rapido per riprodurre e configurare l'audio condiviso |
 | `BackgroundMedia` | `mediaUrl` | mostra il player HTML audio o il player YouTube ufficiale nella stanza e sulla TV |
 | `FinalTiebreak` | `room, players, onRoomRefresh` | gestisce le risposte dei finalisti e il voto anonimo della giuria |
 | `FinalCard` | `room, players` | mostra vincitori e classifica conclusiva |

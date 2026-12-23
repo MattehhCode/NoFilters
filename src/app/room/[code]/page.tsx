@@ -86,7 +86,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
 
   return (
     <>
-      <Logo />
+      {room?.status === "lobby" ? <div className="pt-8"><Logo /></div> : <Logo />}
       {room && me && room.status !== "ended" && (
         <RoomMedia
           mediaUrl={room.background_media_url}
