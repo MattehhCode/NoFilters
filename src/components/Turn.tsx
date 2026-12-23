@@ -114,7 +114,9 @@ export function Turn({ room, players, onRoomRefresh }: {
 
   return (
     <>
-      <p className="text-nf-gray">Round {state?.round ?? room.current_round} di {room.total_rounds}</p>
+      <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-nf-gray">
+        Round {state?.round ?? room.current_round} di {room.total_rounds}
+      </p>
       <section className="card text-center">
         {!state ? (
           <p role="status" aria-live="polite">Connessione al round…</p>
@@ -132,7 +134,7 @@ export function Turn({ room, players, onRoomRefresh }: {
             <h2 className="text-xl font-bold">Scrivi la domanda</h2>
             <p className="text-sm text-nf-gray">Gli altri giocatori avranno 90 secondi per inviare una risposta.</p>
             <div className="space-y-2">
-              <button type="button" className="btn"
+              <button type="button" className="btn-secondary"
                 disabled={busy || Boolean(state.question_category && !state.can_reroll_question)}
                 onClick={() => void rollQuestionCard()}>
                 {state.can_reroll_question
@@ -173,7 +175,7 @@ export function Turn({ room, players, onRoomRefresh }: {
               <div className="space-y-3">
                 <p>Gli altri giocatori stanno rispondendo. Le risposte resteranno anonime fino alla scelta.</p>
                 {state.can_extend_time && (
-                  <button className="btn" disabled={busy} onClick={() => void run(
+                  <button className="btn-secondary" disabled={busy} onClick={() => void run(
                     () => rpc("extend_answer_time", { p_code: room.code }),
                   )}>⏱️ Aggiungi 15 secondi (una volta per partita)</button>
                 )}
@@ -202,7 +204,7 @@ export function Turn({ room, players, onRoomRefresh }: {
                 <div className="space-y-3">
                   <p role="status">Risposta inviata. Attendi gli altri giocatori o la fine del tempo.</p>
                   {state.can_edit_answer && (
-                    <button className="btn" disabled={busy} onClick={() => {
+                    <button className="btn-secondary" disabled={busy} onClick={() => {
                       setAnswer(state.my_answer ?? "");
                       setEditingAnswer(true);
                     }}>✍️ Usa la seconda chance</button>
@@ -291,7 +293,7 @@ export function Turn({ room, players, onRoomRefresh }: {
           </div>
         )}
       </section>
-      <a className="btn text-center" href={`/tv/${room.tv_token}`} target="_blank" rel="noopener noreferrer">
+      <a className="btn-secondary text-center" href={`/tv/${room.tv_token}`} target="_blank" rel="noopener noreferrer">
         📺 Apri schermo TV
       </a>
       {state?.status === "reveal" && state.is_host && (

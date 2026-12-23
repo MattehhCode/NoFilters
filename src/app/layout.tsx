@@ -18,7 +18,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="it">
       <body>
-        <main className="mx-auto flex max-w-md flex-col items-center gap-6 p-6">{children}</main>
+        <main className="mx-auto flex min-h-[100svh] max-w-md flex-col items-center gap-4 p-4 sm:gap-6 sm:p-6">
+          {children}
+        </main>
       </body>
     </html>
   );

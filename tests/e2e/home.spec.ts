@@ -23,18 +23,32 @@ test("background media accepts direct audio and normalizes valid YouTube links",
 test("home renders the profile form and join form", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "N🚫 FILTERS" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Un party game da 3 a 8 giocatori" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Crea Stanza" })).toBeVisible();
+  await expect(page.getByText("3–8 giocatori · accesso ospite")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Crea stanza" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Unisciti" })).toBeVisible();
-  await expect(page.getByText("Account (facoltativo)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Come si gioca" })).toBeVisible();
+  await expect(page.locator('summary[aria-label="Account (facoltativo)"]')).toBeVisible();
 });
 
 test("account registration remains optional and starts with email verification", async ({ page }) => {
   await page.goto("/");
-  await page.getByText("Account (facoltativo)").click();
+  await page.locator('summary[aria-label="Account (facoltativo)"]').click();
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByRole("button", { name: "Invia email di verifica" })).toBeVisible();
   await expect(page.getByLabel("Password")).toHaveCount(0);
+});
+
+test("home help explains the game in three steps", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Come si gioca" }).click();
+  await expect(page.getByRole("dialog", { name: "Come si gioca" })).toBeVisible();
+  await expect(page.getByText("Bastano tre passaggi.")).toBeVisible();
+});
+
+test("expired email verification links show recovery guidance and clean the URL", async ({ page }) => {
+  await page.goto("/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=");
+  await expect(page.locator("p[role='alert']")).toContainText("Il link di verifica è scaduto o è già stato usato");
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("home join form fits a narrow mobile viewport", async ({ page }) => {

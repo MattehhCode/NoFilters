@@ -84,10 +84,10 @@ export function FinalCard({ room, players }: { room: Room; players: Player[] }) 
             {orderedPlayers.map((player, index) => (
               <li
                 key={player.id}
-                className={`flex items-center justify-between rounded-xl border p-3 ${
+                className={`flex items-center justify-between rounded-xl border bg-white/5 p-3 ${
                   results.winner_player_ids.includes(player.id)
                     ? "border-nf-gold text-nf-gold"
-                    : "border-nf-red/40"
+                    : "border-white/10"
                 }`}
               >
                 <span>{index < 3 ? ["🥇", "🥈", "🥉"][index] : `${index + 1}.`} {player.emoji} {player.nickname}</span>

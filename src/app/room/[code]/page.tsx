@@ -40,15 +40,20 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     // chi non è ancora membro non può leggere la stanza: se non esiste, lo dice join_room
     content = (
       <>
-        <p>Entra nella stanza <b>{code}</b></p>
-        <ProfileForm
-          submitLabel="Entra"
-          onSubmit={async (nickname, emoji) => {
-            await rpc("join_room", { p_code: code, p_nickname: nickname, p_emoji: emoji });
-            await refresh();
-          }}
-        />
-        <Link href="/" className="text-nf-gray underline">Torna alla home</Link>
+        <section className="card space-y-4">
+          <div className="text-center">
+            <h1 className="text-xl font-bold">Entra nella stanza</h1>
+            <p className="mt-1 text-sm text-nf-gray">Codice <b className="tracking-wider text-white">{code}</b></p>
+          </div>
+          <ProfileForm
+            submitLabel="Entra"
+            onSubmit={async (nickname, emoji) => {
+              await rpc("join_room", { p_code: code, p_nickname: nickname, p_emoji: emoji });
+              await refresh();
+            }}
+          />
+          <Link href="/" className="block text-center text-sm text-nf-gray underline">Torna alla home</Link>
+        </section>
       </>
     );
   } else if (room.status === "lobby") {

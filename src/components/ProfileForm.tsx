@@ -13,7 +13,7 @@ export function ProfileForm({ submitLabel, onSubmit }: {
 
   return (
     <form
-      className="flex w-full max-w-xs flex-col gap-4"
+      className="flex w-full flex-col gap-3"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -27,16 +27,27 @@ export function ProfileForm({ submitLabel, onSubmit }: {
         }
       }}
     >
-      <input className="field" placeholder="Il tuo nickname" aria-label="Nickname" maxLength={16}
+      <input className="field text-center" placeholder="Il tuo nickname" aria-label="Nickname" maxLength={16}
         autoComplete="nickname" required value={nickname} onChange={(e) => setNickname(e.target.value)} />
-      <div className="grid grid-cols-5 gap-2">
+      <fieldset className="grid grid-cols-5 gap-2">
+        <legend className="sr-only">Scegli il tuo emoji</legend>
         {EMOJIS.map((x) => (
-          <button key={x} type="button" aria-label={`Scegli emoji ${x}`} aria-pressed={x === emoji} onClick={() => setEmoji(x)}
-            className={`rounded-xl border-2 py-2 text-2xl ${x === emoji ? "border-nf-red" : "border-transparent"}`}>
+          <button
+            key={x}
+            type="button"
+            aria-label={`Scegli emoji ${x}`}
+            aria-pressed={x === emoji}
+            onClick={() => setEmoji(x)}
+            className={`grid size-11 place-items-center rounded-xl border transition ${
+              x === emoji
+                ? "border-nf-red bg-nf-red/10 shadow-lg shadow-nf-red/10"
+                : "border-transparent hover:bg-white/5"
+            } text-2xl`}
+          >
             {x}
           </button>
         ))}
-      </div>
+      </fieldset>
       <button className="btn" disabled={busy || !nickname.trim()}>{busy ? "Un attimo…" : submitLabel}</button>
       {error && <p role="alert" className="text-center text-nf-red">{error}</p>}
     </form>

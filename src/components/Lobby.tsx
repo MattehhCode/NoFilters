@@ -63,71 +63,85 @@ export function Lobby({ room, players, me, onStart, onLeave, onRoomRefresh }: {
 
   return (
     <>
-      <section className="card flex flex-col items-center gap-3">
-        <h1 className="text-2xl font-bold">Lobby: invita i giocatori</h1>
+      <section className="card flex flex-col items-center gap-3 text-center">
+        <h1 className="text-2xl font-bold">Invita i giocatori</h1>
         <p className="text-center text-sm text-nf-gray">
-          Condividi il codice o il QR. La partita può iniziare quando ci sono almeno {MIN_PLAYERS} giocatori online.
+          Condividi il codice o il QR. Si parte con almeno {MIN_PLAYERS} giocatori online.
         </p>
-        <p className="text-nf-gray">CODICE STANZA</p>
-        <p className="text-5xl font-black tracking-[0.3em]">{room.code}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-nf-gray">Codice stanza</p>
+        <p className="rounded-xl border border-white/10 bg-white/5 px-5 py-2 text-4xl font-black tracking-[0.3em]">
+          {room.code}
+        </p>
         {url && <div className="rounded-xl bg-white p-3"><QRCodeSVG value={url} size={180} /></div>}
       </section>
       <section className="card">
-        <h2 className="mb-2 text-lg font-bold">
-          Giocatori online: {onlineCount} · posti usati: {players.length}/{MAX_PLAYERS}
+        <h2 className="mb-3 text-lg font-bold">
+          Giocatori <span className="text-sm font-normal text-nf-gray">({onlineCount} online · {players.length}/{MAX_PLAYERS})</span>
         </h2>
-        <ul className="space-y-1 text-lg">
+        <ul className="space-y-2">
           {players.map((p) => (
-            <li key={p.id}>
-              {p.emoji} {p.nickname}{p.id === room.host_id && " (Host)"}
-              <span className={`ml-2 text-sm ${isPlayerOnline(p) ? "text-green-400" : "text-nf-gray"}`}>
+            <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2">
+              <span className="font-medium">
+                {p.emoji} {p.nickname}{p.id === room.host_id && <span className="ml-1 text-xs text-nf-gray">host</span>}
+              </span>
+              <span className={`text-xs ${isPlayerOnline(p) ? "text-green-400" : "text-nf-gray"}`}>
                 {isPlayerOnline(p) ? "online" : "offline"}
               </span>
             </li>
           ))}
         </ul>
       </section>
-      <section className="card space-y-3">
-        <h2 className="text-lg font-bold">Mazzi della partita</h2>
-        <p className="text-sm text-nf-gray">
-          I mazzi selezionati entrano nel dado delle domande e nella Card Finale. Gli ospiti non
-          devono possedere i mazzi scelti dall&apos;host.
-        </p>
-        {packs.length === 0 ? (
-          <p role="status" className="text-sm text-nf-gray">Caricamento dei mazzi…</p>
-        ) : (
-          <fieldset disabled={!isHost || packsBusy} className="space-y-3">
-            {packs.map((pack) => (
-              <label key={pack.id} className="flex items-start gap-3">
-                <input type="checkbox" className="mt-1"
-                  checked={selectedPacks.includes(pack.id)}
-                  disabled={!pack.is_available || pack.id === "base"}
-                  onChange={(event) => void togglePack(pack.id, event.target.checked)} />
-                <span>
-                  <b>{pack.name}</b>{pack.is_free && <span className="text-sm text-nf-gray"> · gratis</span>}
-                  <span className="block text-sm text-nf-gray">{pack.description}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {!isHost && <p className="text-sm text-nf-gray">Solo l&apos;host può scegliere i mazzi.</p>}
-        {packError && <p role="alert" className="text-sm text-nf-red">{packError}</p>}
-      </section>
-      <a className="btn text-center" href={`/tv/${room.tv_token}`} target="_blank" rel="noopener noreferrer">
+      <details className="card w-full">
+        <summary className="cursor-pointer font-bold">
+          Mazzi delle domande <span className="font-normal text-nf-gray">· {selectedPacks.length} selezionati</span>
+        </summary>
+        <div className="mt-4 space-y-3">
+          <p className="text-sm text-nf-gray">
+            L&apos;host sceglie i mazzi; tutti possono giocarli senza acquistarli.
+          </p>
+          {packs.length === 0 ? (
+            <p role="status" className="text-sm text-nf-gray">Caricamento dei mazzi…</p>
+          ) : (
+            <fieldset disabled={!isHost || packsBusy} className="space-y-3">
+              {packs.map((pack) => (
+                <label key={pack.id} className="flex items-start gap-3">
+                  <input type="checkbox" className="mt-1"
+                    checked={selectedPacks.includes(pack.id)}
+                    disabled={!pack.is_available || pack.id === "base"}
+                    onChange={(event) => void togglePack(pack.id, event.target.checked)} />
+                  <span>
+                    <b>{pack.name}</b>{pack.is_free && <span className="text-sm text-nf-gray"> · gratis</span>}
+                    <span className="block text-sm text-nf-gray">{pack.description}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {!isHost && <p className="text-sm text-nf-gray">Solo l&apos;host può scegliere i mazzi.</p>}
+          {packError && <p role="alert" className="text-sm text-nf-red">{packError}</p>}
+        </div>
+      </details>
+      <a className="btn-secondary text-center" href={`/tv/${room.tv_token}`} target="_blank" rel="noopener noreferrer">
         📺 Apri schermo TV
       </a>
       {isHost ? (
-        <button className="btn" disabled={onlineCount < MIN_PLAYERS} onClick={onStart}>
-          {onlineCount < MIN_PLAYERS ? `Servono ${MIN_PLAYERS} giocatori online` : "▶️ INIZIA - SENZA FILTRI"}
-        </button>
+        <div className="w-full space-y-2">
+          <button className="btn" disabled={onlineCount < MIN_PLAYERS} onClick={onStart}>
+            Inizia partita
+          </button>
+          {onlineCount < MIN_PLAYERS && (
+            <p className="text-center text-sm text-nf-gray">
+              Servono {MIN_PLAYERS - onlineCount} giocatori online in più per iniziare.
+            </p>
+          )}
+        </div>
       ) : (
-        <p className="text-nf-gray">In attesa che l&apos;host inizi…</p>
+        <p role="status" className="text-center text-nf-gray">Stanza pronta. In attesa che l&apos;host inizi…</p>
       )}
       <p className="text-center text-sm text-nf-gray">
         Se perdi la connessione, riapri la stanza dallo stesso browser per rientrare.
       </p>
-      <button className="text-nf-gray underline" onClick={onLeave}>Esci dalla stanza</button>
+      <button className="text-sm text-nf-gray underline" onClick={onLeave}>Esci dalla stanza</button>
     </>
   );
 }

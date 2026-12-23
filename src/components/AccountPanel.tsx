@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ensureUser, supabase } from "@/lib/supabase";
 
 type AccountMode = "register" | "sign-in";
 
 export function AccountPanel() {
+  const accountDetails = useRef<HTMLDetailsElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,6 +18,22 @@ export function AccountPanel() {
 
   useEffect(() => {
     let active = true;
+    const authParams = new URLSearchParams(window.location.hash.slice(1));
+    const authError = authParams.get("error");
+    if (authError) {
+      if (accountDetails.current) accountDetails.current.open = true;
+      setError(
+        authParams.get("error_code") === "otp_expired"
+          ? "Il link di verifica è scaduto o è già stato usato. Puoi inviarne uno nuovo qui sotto."
+          : "La verifica dell'email non è riuscita. Puoi inviare un nuovo link qui sotto.",
+      );
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      );
+    }
+
     const client = supabase();
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
@@ -90,6 +107,26 @@ export function AccountPanel() {
     }
   }
 
+  async function resendVerificationEmail() {
+    if (!pendingEmail) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: resendError } = await supabase().auth.resend({
+        type: "email_change",
+        email: pendingEmail,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (resendError) throw resendError;
+      setNotice(`Abbiamo inviato un nuovo link a ${pendingEmail}. Usa il link più recente.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Impossibile inviare un nuovo link.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     setBusy(true);
     setError("");
@@ -110,9 +147,18 @@ export function AccountPanel() {
   }
 
   return (
-    <details className="card w-full">
-      <summary className="cursor-pointer text-lg font-bold">Account (facoltativo)</summary>
-      <div className="mt-4 space-y-4">
+    <details ref={accountDetails} className="pointer-events-auto relative">
+      <summary
+        aria-label="Account (facoltativo)"
+        title="Account (facoltativo)"
+        className="grid size-11 cursor-pointer list-none place-items-center rounded-full border border-white/10 bg-white/5 text-nf-gray transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-nf-red"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5 stroke-current" strokeWidth="1.8">
+          <circle cx="12" cy="8" r="3.5" />
+          <path strokeLinecap="round" d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+      </summary>
+      <div className="absolute right-0 top-14 z-50 max-h-[calc(100svh-5.5rem)] w-[min(90vw,24rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#141520] p-5 text-left shadow-2xl">
         <p className="text-sm text-nf-gray">
           Puoi giocare senza registrarti. L&apos;account verificato serve per conservare i servizi
           personali e, quando saranno disponibili, gli acquisti.
@@ -143,6 +189,10 @@ export function AccountPanel() {
               Verifica l&apos;indirizzo {pendingEmail} aprendo il link su questo stesso dispositivo.
               Dopo la conferma potrai scegliere la password.
             </p>
+            <button type="button" className="underline" disabled={busy}
+              onClick={() => void resendVerificationEmail()}>
+              {busy ? "Invio in corso…" : "Invia un nuovo link di verifica"}
+            </button>
             <button type="button" className="underline" aria-pressed={mode === "sign-in"}
               onClick={() => { setMode("sign-in"); setError(""); setNotice(""); }}>
               Accedi con un account esistente

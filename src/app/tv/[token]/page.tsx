@@ -94,7 +94,9 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
       {!room && !error && <p className="text-3xl">Connessione alla partita…</p>}
       {room && (
         <div className="flex w-full max-w-6xl flex-col items-center gap-8">
-          <p className="text-2xl font-bold tracking-widest text-nf-gray">STANZA {room.code}</p>
+          <p className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold tracking-widest text-nf-gray">
+            STANZA {room.code}
+          </p>
           <BackgroundMedia mediaUrl={room.background_media_url} />
           {error && <p role="alert" className="text-nf-red">{error}</p>}
           {room.status === "ended" ? (
@@ -144,8 +146,8 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
                   ) : (
                     <ul className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
                       {room.answers.map((answer, index) => (
-                        <li key={`${answer.nickname}-${index}`} className={`rounded-2xl border p-5 text-2xl ${
-                          answer.is_winner ? "border-nf-gold text-nf-gold" : "border-nf-red/40"
+                        <li key={`${answer.nickname}-${index}`} className={`rounded-2xl border bg-white/5 p-5 text-2xl ${
+                          answer.is_winner ? "border-nf-gold text-nf-gold" : "border-white/10"
                         }`}>
                           <p>{answer.is_winner && "🏆 "}{answer.text}</p>
                           <p className="mt-2 text-base">{answer.emoji} {answer.nickname}</p>
@@ -168,7 +170,7 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
                   {room.status === "final_tiebreak_voting" && (
                     <ul className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
                       {room.final_tiebreak.answers.map((answer) => (
-                        <li key={answer.id} className="rounded-2xl border border-nf-red/40 p-5 text-2xl">
+                        <li key={answer.id} className="rounded-2xl border border-white/10 bg-white/5 p-5 text-2xl">
                           {answer.text}
                         </li>
                       ))}
@@ -185,8 +187,8 @@ export default function TVPage({ params }: { params: Promise<{ token: string }> 
           )}
           <ul className="grid w-full grid-cols-2 gap-4 md:grid-cols-4">
             {orderedPlayers.map((player, index) => (
-              <li key={player.nickname} className={`rounded-2xl border p-5 text-2xl ${
-                player.is_final_winner || player.is_judge ? "border-nf-gold" : "border-nf-red/40"
+              <li key={player.nickname} className={`rounded-2xl border bg-white/5 p-5 text-2xl ${
+                player.is_final_winner || player.is_judge ? "border-nf-gold" : "border-white/10"
               }`}>
                 <p>{player.emoji} {player.nickname}</p>
                 <p className="text-sm text-nf-gray">{index < 3 ? ["🥇", "🥈", "🥉"][index] : `${index + 1}.`}</p>
