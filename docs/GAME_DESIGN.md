@@ -1,10 +1,10 @@
 # Design del gioco
 
 ## Flusso previsto
-`lobby → judge_writing → players_answering → judge_review → reveal → next_round → final_results`
+`lobby → judge_writing → players_answering → judge_review → reveal → next_round → (spareggio se necessario) → final_results`
 
-## Implementato (settimane 1-4)
-`lobby → judge_writing → players_answering → judge_review → reveal → (prossimo round o classifica finale)`
+## Implementato (settimane 1-6)
+`lobby → judge_writing → players_answering → judge_review → reveal → (spareggio se serve) → classifica finale`
 
 - Chi crea la stanza è l'host e gioca anche lui.
 - Codice di 4 caratteri, senza quelli ambigui (0/O, 1/I/L).
@@ -16,7 +16,9 @@
   al giocatore online da più tempo; durante una partita l'host online subentra al giudice offline.
 - Le stanze senza attività per 24 ore vengono rimosse ogni 15 minuti.
 - Il link TV mostra lo stato della partita in sola lettura tramite token casuale.
-- Il giudice scrive una domanda libera (1-300 caratteri); gli altri giocatori inviano una risposta
+- Il giudice scrive una domanda libera (1-300 caratteri) o lancia il dado per ricevere una domanda
+  da una delle sei categorie. Le carte non si ripetono nella stessa partita; il giudice può
+  modificarle o scriverne una propria. Gli altri giocatori inviano una risposta
   ciascuno (1-500 caratteri), senza poterla modificare o vedere le risposte altrui.
 - Il timer di 90 secondi parte quando il database accetta la domanda. Il database rifiuta risposte
   dopo la scadenza; quando tutti rispondono o il tempo termina, il round passa alla valutazione.
@@ -24,10 +26,16 @@
 - Se non arriva nessuna risposta, il giudice può aprire il reveal senza vincitore e senza punti.
 - Se il giudice è offline da almeno 45 secondi, l'host online può subentrare; l'eventuale risposta
   già inviata dall'host viene rimossa perché non può giudicare se stesso.
-- L'host avanza al round successivo dopo il reveal. La classifica finale mostra i punti accumulati.
+- L'host avanza al round successivo dopo il reveal. Se più giocatori sono primi a pari punti, solo
+  loro rispondono alla Card Finale; gli altri votano anonimamente. Se manca una giuria esterna,
+  non arrivano risposte o il voto resta pari, si mantiene il pari merito.
+- La card finale mostra i vincitori e la classifica completa sia nella stanza sia sulla TV.
+- La musica accetta un link HTTPS diretto a un file audio oppure un link YouTube. YouTube usa il
+  player ufficiale visibile; il video non viene nascosto né convertito in audio.
 
 ## Limiti noti
 - Se tutti i browser si chiudono, la partita resta in pausa fino al rientro di un giocatore.
 - La pulizia programmata richiede `pg_cron`, abilitato dalla migrazione se disponibile nel progetto.
 - Non esiste ancora accesso con account: l'identità è anonima e dipende dalla sessione del browser.
 - Il limite RPC è per identità, non per IP; non è una protezione contro attacchi distribuiti.
+- Il player YouTube è indipendente su ogni dispositivo e può richiedere un tocco per avviare la riproduzione.

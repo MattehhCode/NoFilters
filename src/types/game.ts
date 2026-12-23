@@ -6,6 +6,8 @@ export type RoomStatus =
   | "players_answering"
   | "judge_review"
   | "reveal"
+  | "final_tiebreak_answering"
+  | "final_tiebreak_voting"
   | "ended";
 
 export interface Room {
@@ -17,7 +19,7 @@ export interface Room {
   current_round: number;
   total_rounds: number;
   current_judge_id: string | null;
-  background_audio_url: string | null;
+  background_media_url: string | null;
 }
 
 export interface Player {

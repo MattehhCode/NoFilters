@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { Lobby } from "@/components/Lobby";
 import { Logo } from "@/components/Logo";
 import { ProfileForm } from "@/components/ProfileForm";
-import { RoomAudio } from "@/components/RoomAudio";
+import { RoomMedia } from "@/components/RoomMedia";
 import { Turn } from "@/components/Turn";
+import { FinalTiebreak } from "@/components/FinalTiebreak";
+import { FinalCard } from "@/components/FinalCard";
 import { rpc } from "@/lib/supabase";
 import { useRoom } from "@/lib/useRoom";
 
@@ -26,8 +28,8 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     }
   }
 
-  async function saveBackgroundAudio(audioUrl: string | null) {
-    await rpc("set_room_background_audio", { p_code: code, p_audio_url: audioUrl });
+  async function saveBackgroundMedia(mediaUrl: string | null) {
+    await rpc("set_room_background_media", { p_code: code, p_media_url: mediaUrl });
     await refresh();
   }
 
@@ -58,6 +60,11 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
           router.push("/");
         })} />
     );
+  } else if (
+    room.status === "final_tiebreak_answering" ||
+    room.status === "final_tiebreak_voting"
+  ) {
+    content = <FinalTiebreak room={room} players={players} onRoomRefresh={refresh} />;
   } else if (room.status !== "ended") {
     content = (
       <Turn room={room} players={players} onRoomRefresh={refresh} />
@@ -66,15 +73,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     content = (
       <>
         <p className="text-2xl font-bold">Partita finita 🏁</p>
-        <section className="card w-full">
-          <h2 className="mb-3 text-xl font-bold">Classifica finale</h2>
-          <ol className="space-y-2">
-            {[...players].sort((a, b) => b.score - a.score).map((player) => (
-              <li key={player.id}>{player.emoji} {player.nickname} — {player.score} punti</li>
-            ))}
-          </ol>
-        </section>
-        <Link href="/" className="btn text-center">Nuova partita</Link>
+        <FinalCard room={room} players={players} />
       </>
     );
   }
@@ -83,10 +82,10 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     <>
       <Logo />
       {room && me && room.status !== "ended" && (
-        <RoomAudio
-          audioUrl={room.background_audio_url}
+        <RoomMedia
+          mediaUrl={room.background_media_url}
           isHost={room.host_id === me.id}
-          onSave={saveBackgroundAudio}
+          onSave={saveBackgroundMedia}
         />
       )}
       {content}

@@ -3,12 +3,13 @@
 Party game multiplayer per browser. A ogni round un giudice scrive una domanda, gli altri
 giocatori inviano una risposta entro il timer e il giudice sceglie la vincitrice.
 
-**Stato:** settimane 1–4 della roadmap. Il progetto include lobby, stanze con codice e QR,
-rotazione dei giudici, domande, risposte, timer server-side, reveal e classifica.
+**Stato:** settimane 1–6 della roadmap. Il progetto include lobby, stanze con codice e QR,
+rotazione dei giudici, dado delle domande, risposte, timer server-side, reveal, spareggio per il
+primo posto e classifica finale.
 Le funzioni pianificate sono elencate nella [roadmap](docs/ROADMAP.md).
 
-L'host può impostare un link HTTPS diretto a un file audio pubblico come sottofondo.
-I link a pagine YouTube non sono supportati come sorgente audio.
+L'host può impostare un link HTTPS diretto a un file audio pubblico oppure un link YouTube. I video
+YouTube vengono riprodotti nel player ufficiale visibile, senza estrarre l'audio separatamente.
 
 ## Requisiti
 

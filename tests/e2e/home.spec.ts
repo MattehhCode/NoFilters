@@ -1,13 +1,23 @@
 import { test, expect } from "@playwright/test";
-import { getDirectAudioUrl } from "../../src/lib/audio";
+import { parseBackgroundMedia } from "../../src/lib/audio";
 
-test("background audio accepts secure direct URLs and rejects unsupported sources", () => {
+test("background media accepts direct audio and normalizes valid YouTube links", () => {
   const audioUrl = "https://cdn.example.com/music.mp3?token=public";
-  expect(getDirectAudioUrl(` ${audioUrl} `)).toBe(audioUrl);
-  expect(getDirectAudioUrl("http://cdn.example.com/music.mp3")).toBeNull();
-  expect(getDirectAudioUrl("https://youtube.com/watch?v=example")).toBeNull();
-  expect(getDirectAudioUrl("https://user:password@cdn.example.com/music.mp3")).toBeNull();
-  expect(getDirectAudioUrl("javascript:alert(1)")).toBeNull();
+  expect(parseBackgroundMedia(` ${audioUrl} `)).toEqual({ kind: "audio", url: audioUrl });
+  expect(parseBackgroundMedia("https://youtu.be/abcDEF_1234?t=30")).toEqual({
+    kind: "youtube",
+    url: "https://www.youtube.com/watch?v=abcDEF_1234",
+    videoId: "abcDEF_1234",
+  });
+  expect(parseBackgroundMedia("https://www.youtube.com/watch?v=abcDEF_1234")).toEqual({
+    kind: "youtube",
+    url: "https://www.youtube.com/watch?v=abcDEF_1234",
+    videoId: "abcDEF_1234",
+  });
+  expect(parseBackgroundMedia("http://cdn.example.com/music.mp3")).toBeNull();
+  expect(parseBackgroundMedia("https://youtube.com/watch?v=short")).toBeNull();
+  expect(parseBackgroundMedia("https://user:password@cdn.example.com/music.mp3")).toBeNull();
+  expect(parseBackgroundMedia("javascript:alert(1)")).toBeNull();
 });
 
 test("home renders the profile form and join form", async ({ page }) => {

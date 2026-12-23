@@ -29,6 +29,8 @@ set role authenticated;
 select pg_temp.as_user(1);
 select public.create_room('Marco', '🦊') as code \gset
 select set_config('test.code', :'code', false);
+select tv_token as tvtoken from public.rooms where code = :'code' \gset
+select set_config('test.tvtoken', :'tvtoken', false);
 
 select pg_temp.as_user(2);
 select public.join_room(lower(:'code'), 'Giulia', '🐼');
@@ -41,30 +43,34 @@ select pg_temp.fails(format('select public.join_room(%L, ''marco'', ''x'')', :'c
 select public.join_room(:'code', 'Luca', '🐸');
 
 select pg_temp.as_user(1);
-select public.set_room_background_audio(:'code', 'https://cdn.example.com/music.mp3?token=public');
+select public.set_room_background_media(:'code', 'https://cdn.example.com/music.mp3?token=public');
 select pg_temp.as_user(2);
 select pg_temp.fails(format(
-  'select public.set_room_background_audio(%L, %L)', :'code', 'https://cdn.example.com/music.mp3'
+  'select public.set_room_background_media(%L, %L)', :'code', 'https://cdn.example.com/music.mp3'
 ));
 select pg_temp.as_user(1);
 select pg_temp.fails(format(
-  'select public.set_room_background_audio(%L, %L)', :'code', 'http://cdn.example.com/music.mp3'
+  'select public.set_room_background_media(%L, %L)', :'code', 'http://cdn.example.com/music.mp3'
 ));
 select pg_temp.fails(format(
-  'select public.set_room_background_audio(%L, %L)', :'code', 'https://user:password@cdn.example.com/music.mp3'
+  'select public.set_room_background_media(%L, %L)', :'code', 'https://user:password@cdn.example.com/music.mp3'
 ));
 select pg_temp.fails(format(
-  'select public.set_room_background_audio(%L, %L)', :'code', 'https://youtube.com/watch?v=abc'
+  'select public.set_room_background_media(%L, %L)', :'code', 'https://www.youtube.com/watch?v=abc'
 ));
-select public.set_room_background_audio(:'code', null);
-select public.set_room_background_audio(:'code', 'https://cdn.example.com/music.mp3?token=public');
-select tv_token as tvtoken from public.rooms where code = :'code' \gset
-select set_config('test.tvtoken', :'tvtoken', false);
+select public.set_room_background_media(:'code', 'https://www.youtube.com/watch?v=abcDEF_1234');
 do $$ begin
   assert (
-    select background_audio_url from public.rooms where code = current_setting('test.code')
+    select background_media_url from public.rooms where code = current_setting('test.code')
+  ) = 'https://www.youtube.com/watch?v=abcDEF_1234', 'l''host non salva il link YouTube';
+end $$;
+select public.set_room_background_media(:'code', null);
+select public.set_room_background_media(:'code', 'https://cdn.example.com/music.mp3?token=public');
+do $$ begin
+  assert (
+    select background_media_url from public.rooms where code = current_setting('test.code')
   ) = 'https://cdn.example.com/music.mp3?token=public', 'l''host non salva l''audio';
-  assert public.view_room_tv(current_setting('test.tvtoken')::uuid)->>'background_audio_url'
+  assert public.view_room_tv(current_setting('test.tvtoken')::uuid)->>'background_media_url'
     = 'https://cdn.example.com/music.mp3?token=public', 'la TV non riceve il link audio';
 end $$;
 
@@ -82,6 +88,17 @@ select user_id as judgeuid from public.players
 where id = (select current_judge_id from public.rooms where code = :'code') \gset
 select set_config('test.uid', :'judgeuid', false);
 select public.heartbeat_room(:'code');
+select pg_temp.as_user(2);
+select pg_temp.fails(format('select public.roll_question_card(%L)', :'code'));
+select set_config('test.uid', :'judgeuid', false);
+select (public.roll_question_card(:'code')->>'id') as first_card_id \gset
+select (public.roll_question_card(:'code')->>'id') as second_card_id \gset
+select set_config('test.first_card_id', :'first_card_id', false);
+select set_config('test.second_card_id', :'second_card_id', false);
+do $$ begin
+  assert current_setting('test.first_card_id') <> current_setting('test.second_card_id'),
+    'il dado ha ripetuto una carta nella stessa partita';
+end $$;
 select public.submit_round_question(:'code', 'Qual e la tua risposta?');
 do $$
 declare state jsonb := public.get_round_state(current_setting('test.code'));
@@ -166,7 +183,7 @@ select pg_temp.as_user(99);
 select public.view_room_tv(:'tvtoken');
 select set_config('test.tvtoken', :'tvtoken', false);
 do $$ begin
-  assert public.view_room_tv(current_setting('test.tvtoken')::uuid)->>'background_audio_url'
+  assert public.view_room_tv(current_setting('test.tvtoken')::uuid)->>'background_media_url'
     = 'https://cdn.example.com/music.mp3?token=public',
     'la vista TV non restituisce il link audio selezionato';
 end $$;
@@ -180,6 +197,7 @@ declare
   host_user uuid;
   answer_player record;
   state jsonb;
+  winner_answer uuid;
 begin
   for i in 2..10 loop
     select * into r from public.rooms where code = c;
@@ -200,7 +218,12 @@ begin
     perform set_config('test.uid', judge_user::text, false);
     state := public.get_round_state(c);
     assert state->>'status' = 'judge_review', 'invio di tutte le risposte non apre la valutazione';
-    perform public.choose_round_winner(c, (state->'answers'->0->>'id')::uuid);
+    select id into winner_answer from public.round_answers
+      where room_code = c and round_number = i and player_id = r.host_id;
+    if winner_answer is null then
+      winner_answer := (state->'answers'->0->>'id')::uuid;
+    end if;
+    perform public.choose_round_winner(c, winner_answer);
     perform set_config('test.uid', host_user::text, false);
     perform public.next_round(c, i);
     perform public.next_round(c, i); -- un doppio click non salta il round
@@ -329,5 +352,120 @@ select public.next_round(:'c3', 2);
 do $$ begin
   assert (select status from public.rooms where code = current_setting('test.code')) = 'ended',
     'la partita non termina dopo il round finale';
+end $$;
+
+-- Spareggio: solo i primi a pari punti rispondono; gli altri votano anonimamente.
+select pg_temp.as_user(30);
+select public.create_room('Finalista A', 'x') as c4 \gset
+select pg_temp.as_user(31);
+select public.join_room(:'c4', 'Finalista B', 'x');
+select pg_temp.as_user(32);
+select public.join_room(:'c4', 'Giuria A', 'x');
+select pg_temp.as_user(33);
+select public.join_room(:'c4', 'Giuria B', 'x');
+select pg_temp.as_user(30);
+select public.start_game(:'c4');
+select user_id as c4_judge_uid from public.players
+where id = (select current_judge_id from public.rooms where code = :'c4') \gset
+reset role;
+update public.rooms set total_rounds = 1 where code = :'c4';
+update public.players set score = case when user_id in (
+  '00000000-0000-0000-0000-000000000030',
+  '00000000-0000-0000-0000-000000000031'
+) then 5 else 0 end where room_code = :'c4';
+set role authenticated;
+select set_config('test.code', :'c4', false);
+select set_config('test.c4_judge_uid', :'c4_judge_uid', false);
+select set_config('test.uid', :'c4_judge_uid', false);
+select public.heartbeat_room(:'c4');
+select public.submit_round_question(:'c4', 'Domanda prima dello spareggio');
+do $$
+declare answer_player record;
+  state jsonb;
+begin
+  for answer_player in
+    select user_id from public.players
+    where room_code = current_setting('test.code')
+      and id <> (select current_judge_id from public.rooms where code = current_setting('test.code'))
+  loop
+    perform set_config('test.uid', answer_player.user_id::text, false);
+    perform public.heartbeat_room(current_setting('test.code'));
+    perform public.submit_round_answer(current_setting('test.code'), 'Risposta di prova');
+  end loop;
+  perform set_config('test.uid', current_setting('test.c4_judge_uid'), false);
+  state := public.get_round_state(current_setting('test.code'));
+  perform public.choose_round_winner(
+    current_setting('test.code'), (state->'answers'->0->>'id')::uuid
+  );
+end $$;
+reset role;
+update public.players set score = case when user_id in (
+  '00000000-0000-0000-0000-000000000030',
+  '00000000-0000-0000-0000-000000000031'
+) then 5 else 0 end where room_code = :'c4';
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-000000000030', false);
+select public.next_round(:'c4', 1);
+do $$ begin
+  assert (select status from public.rooms where code = current_setting('test.code')) =
+    'final_tiebreak_answering', 'il pari in testa non avvia lo spareggio';
+end $$;
+select pg_temp.as_user(32);
+select pg_temp.fails(format(
+  'select public.submit_final_tiebreak_answer(%L, %L)', :'c4', 'Non sono in spareggio'
+));
+select pg_temp.as_user(30);
+select public.submit_final_tiebreak_answer(:'c4', 'Risposta finalista A');
+select pg_temp.as_user(31);
+select public.submit_final_tiebreak_answer(:'c4', 'Risposta finalista B');
+select set_config('test.uid', '00000000-0000-0000-0000-000000000032', false);
+select (public.get_final_tiebreak_state(:'c4')->'answers'->0->>'id') as c4_answer_id \gset
+do $$
+declare state jsonb := public.get_final_tiebreak_state(current_setting('test.code'));
+begin
+  assert state->>'status' = 'voting', 'le risposte finali non aprono la votazione';
+  assert jsonb_array_length(state->'answers') = 2, 'la giuria non vede le risposte anonime';
+  assert not (state->'answers'->0 ? 'nickname'), 'la giuria vede l''identita prima del voto';
+end $$;
+select pg_temp.as_user(30);
+select pg_temp.fails(format(
+  'select public.vote_final_tiebreak(%L, %L)',
+  :'c4', :'c4_answer_id'
+));
+select pg_temp.as_user(32);
+select public.vote_final_tiebreak(:'c4', :'c4_answer_id');
+select pg_temp.as_user(33);
+select public.vote_final_tiebreak(:'c4', :'c4_answer_id');
+do $$
+declare result jsonb := public.get_final_results(current_setting('test.code'));
+begin
+  assert result->>'outcome' = 'jury_vote', 'il voto non conclude lo spareggio';
+  assert jsonb_array_length(result->'winner_player_ids') = 1,
+    'il voto della giuria non assegna un vincitore unico';
+end $$;
+
+-- Senza una giuria esterna, i pari merito restano co-vincitori.
+select pg_temp.as_user(40);
+select public.create_room('Finalista C', 'x') as c5 \gset
+select pg_temp.as_user(41);
+select public.join_room(:'c5', 'Finalista D', 'x');
+select pg_temp.as_user(42);
+select public.join_room(:'c5', 'Finalista E', 'x');
+select pg_temp.as_user(40);
+select public.start_game(:'c5');
+reset role;
+update public.rooms set total_rounds = 1, status = 'reveal' where code = :'c5';
+update public.players set score = 1 where room_code = :'c5';
+set role authenticated;
+select set_config('test.code', :'c5', false);
+select set_config('test.uid', '00000000-0000-0000-0000-000000000040', false);
+select public.next_round(:'c5', 1);
+do $$
+declare result jsonb := public.get_final_results(current_setting('test.code'));
+begin
+  assert result->>'outcome' = 'shared_no_jury',
+    'l''assenza di giuria non mantiene il pari merito';
+  assert jsonb_array_length(result->'winner_player_ids') = 3,
+    'i co-vincitori non includono tutti i giocatori in testa';
 end $$;
 \echo TUTTI I TEST SUPERATI

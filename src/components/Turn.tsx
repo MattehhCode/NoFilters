@@ -27,6 +27,12 @@ interface RoundState {
   answers: RoundAnswer[];
 }
 
+interface QuestionCard {
+  id: string;
+  category: string;
+  question: string;
+}
+
 export function Turn({ room, players, onRoomRefresh }: {
   room: Room; players: Player[]; onRoomRefresh: () => Promise<void>;
 }) {
@@ -34,6 +40,7 @@ export function Turn({ room, players, onRoomRefresh }: {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [selectedAnswer, setSelectedAnswer] = useState("");
+  const [questionCategory, setQuestionCategory] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const refreshing = useRef(false);
@@ -42,6 +49,7 @@ export function Turn({ room, players, onRoomRefresh }: {
     setQuestion("");
     setAnswer("");
     setSelectedAnswer("");
+    setQuestionCategory("");
   }, [state?.round, state?.status]);
 
   const refresh = useCallback(async () => {
@@ -78,6 +86,20 @@ export function Turn({ room, players, onRoomRefresh }: {
     }
   }
 
+  async function rollQuestionCard() {
+    setBusy(true);
+    setError("");
+    try {
+      const card = await rpc<QuestionCard>("roll_question_card", { p_code: room.code });
+      setQuestion(card.question);
+      setQuestionCategory(card.category);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const judge = players.find((player) => player.id === room.current_judge_id);
   const remaining = state?.remaining_seconds;
   const winner = state?.answers.find((item) => item.is_winner);
@@ -102,6 +124,16 @@ export function Turn({ room, players, onRoomRefresh }: {
           }}>
             <h2 className="text-xl font-bold">Scrivi la domanda</h2>
             <p className="text-sm text-nf-gray">Gli altri giocatori avranno 90 secondi per inviare una risposta.</p>
+            <div className="space-y-2">
+              <button type="button" className="btn" disabled={busy} onClick={() => void rollQuestionCard()}>
+                🎲 Lancia il dado delle domande
+              </button>
+              {questionCategory && (
+                <p className="text-sm text-nf-gray">
+                  Categoria: {questionCategory}. Puoi modificare la domanda o scriverne una tua.
+                </p>
+              )}
+            </div>
             <label htmlFor="round-question">Scrivi la domanda per questo round</label>
             <textarea id="round-question" className="field min-h-28" maxLength={300} required
               value={question} onChange={(event) => setQuestion(event.target.value)} />
