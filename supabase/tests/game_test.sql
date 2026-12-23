@@ -218,8 +218,10 @@ begin
     perform set_config('test.uid', judge_user::text, false);
     state := public.get_round_state(c);
     assert state->>'status' = 'judge_review', 'invio di tutte le risposte non apre la valutazione';
+    execute 'reset role';
     select id into winner_answer from public.round_answers
       where room_code = c and round_number = i and player_id = r.host_id;
+    execute 'set role authenticated';
     if winner_answer is null then
       winner_answer := (state->'answers'->0->>'id')::uuid;
     end if;
