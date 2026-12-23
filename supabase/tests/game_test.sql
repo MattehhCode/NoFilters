@@ -58,6 +58,8 @@ select pg_temp.fails(format(
 ));
 select public.set_room_background_audio(:'code', null);
 select public.set_room_background_audio(:'code', 'https://cdn.example.com/music.mp3?token=public');
+select tv_token as tvtoken from public.rooms where code = :'code' \gset
+select set_config('test.tvtoken', :'tvtoken', false);
 do $$ begin
   assert (
     select background_audio_url from public.rooms where code = current_setting('test.code')
