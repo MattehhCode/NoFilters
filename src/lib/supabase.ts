@@ -32,6 +32,11 @@ export function ensureUser(): Promise<string> {
 export async function rpc<T = void>(fn: string, args: Record<string, unknown>): Promise<T> {
   await ensureUser();
   const { data, error } = await supabase().rpc(fn, args);
+  if (error?.code === "PGRST202") {
+    throw new Error(
+      "Configurazione Supabase incompleta: manca una funzione del gioco. Applica le migrazioni aggiornate e ricarica la pagina.",
+    );
+  }
   if (error) throw new Error(error.message);
   return data as T;
 }

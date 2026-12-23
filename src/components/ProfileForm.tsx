@@ -28,10 +28,10 @@ export function ProfileForm({ submitLabel, onSubmit }: {
       }}
     >
       <input className="field" placeholder="Il tuo nickname" aria-label="Nickname" maxLength={16}
-        value={nickname} onChange={(e) => setNickname(e.target.value)} />
+        autoComplete="nickname" required value={nickname} onChange={(e) => setNickname(e.target.value)} />
       <div className="grid grid-cols-5 gap-2">
         {EMOJIS.map((x) => (
-          <button key={x} type="button" aria-pressed={x === emoji} onClick={() => setEmoji(x)}
+          <button key={x} type="button" aria-label={`Scegli emoji ${x}`} aria-pressed={x === emoji} onClick={() => setEmoji(x)}
             className={`rounded-xl border-2 py-2 text-2xl ${x === emoji ? "border-nf-red" : "border-transparent"}`}>
             {x}
           </button>

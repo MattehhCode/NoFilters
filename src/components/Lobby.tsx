@@ -14,12 +14,18 @@ export function Lobby({ room, players, me, onStart, onLeave }: {
   return (
     <>
       <section className="card flex flex-col items-center gap-3">
+        <h1 className="text-2xl font-bold">Lobby: invita i giocatori</h1>
+        <p className="text-center text-sm text-nf-gray">
+          Condividi il codice o il QR. La partita può iniziare quando ci sono almeno {MIN_PLAYERS} giocatori online.
+        </p>
         <p className="text-nf-gray">CODICE STANZA</p>
         <p className="text-5xl font-black tracking-[0.3em]">{room.code}</p>
         {url && <div className="rounded-xl bg-white p-3"><QRCodeSVG value={url} size={180} /></div>}
       </section>
       <section className="card">
-        <p className="mb-2 text-nf-gray">Giocatori online {onlineCount} · presenti {players.length}/{MAX_PLAYERS}</p>
+        <h2 className="mb-2 text-lg font-bold">
+          Giocatori online: {onlineCount} · posti usati: {players.length}/{MAX_PLAYERS}
+        </h2>
         <ul className="space-y-1 text-lg">
           {players.map((p) => (
             <li key={p.id}>
@@ -41,6 +47,9 @@ export function Lobby({ room, players, me, onStart, onLeave }: {
       ) : (
         <p className="text-nf-gray">In attesa che l&apos;host inizi…</p>
       )}
+      <p className="text-center text-sm text-nf-gray">
+        Se perdi la connessione, riapri la stanza dallo stesso browser per rientrare.
+      </p>
       <button className="text-nf-gray underline" onClick={onLeave}>Esci dalla stanza</button>
     </>
   );

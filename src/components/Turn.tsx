@@ -87,13 +87,21 @@ export function Turn({ room, players, onRoomRefresh }: {
     <>
       <p className="text-nf-gray">Round {state?.round ?? room.current_round} di {room.total_rounds}</p>
       <section className="card text-center">
-        <p className="text-nf-gray">Il giudice è</p>
-        <p className="text-3xl font-black">{judge?.emoji} {judge?.nickname}</p>
+        {!state ? (
+          <p role="status" aria-live="polite">Connessione al round…</p>
+        ) : (
+          <>
+            <p className="text-nf-gray">Giudice del round</p>
+            <p className="text-3xl font-black">{judge?.emoji} {judge?.nickname ?? "In aggiornamento…"}</p>
+          </>
+        )}
         {state?.status === "judge_writing" && state.is_judge && (
           <form className="mt-5 flex flex-col gap-3" onSubmit={(event) => {
             event.preventDefault();
             void run(() => rpc("submit_round_question", { p_code: room.code, p_question: question }));
           }}>
+            <h2 className="text-xl font-bold">Scrivi la domanda</h2>
+            <p className="text-sm text-nf-gray">Gli altri giocatori avranno 90 secondi per inviare una risposta.</p>
             <label htmlFor="round-question">Scrivi la domanda per questo round</label>
             <textarea id="round-question" className="field min-h-28" maxLength={300} required
               value={question} onChange={(event) => setQuestion(event.target.value)} />
@@ -103,11 +111,14 @@ export function Turn({ room, players, onRoomRefresh }: {
         )}
         {state?.status === "judge_writing" && !state.is_judge && (
           <p className="mt-4 text-nf-gray">
-            {state.judge_online ? "Il giudice sta preparando la domanda…" : "Il giudice risulta disconnesso."}
+            {state.judge_online
+              ? "Il giudice sta preparando la domanda…"
+              : "Il giudice è disconnesso. Se non rientra entro 45 secondi, l'host subentrerà automaticamente."}
           </p>
         )}
         {state?.status === "players_answering" && (
           <div className="mt-5 space-y-4">
+            <h2 className="text-xl font-bold">È il momento di rispondere</h2>
             <p className="text-2xl font-bold">{state.question}</p>
             <p className="text-4xl font-black text-nf-red" aria-live="polite">
               {remaining === null ? "--:--" : formatTime(remaining ?? 0)}
@@ -116,12 +127,13 @@ export function Turn({ room, players, onRoomRefresh }: {
             {state.is_judge ? (
               <p>Gli altri giocatori stanno rispondendo. Le risposte resteranno anonime fino alla scelta.</p>
             ) : state.my_answer ? (
-              <p role="status">Risposta inviata. Attendi gli altri giocatori.</p>
+              <p role="status">Risposta inviata e bloccata. Attendi gli altri giocatori o la fine del tempo.</p>
             ) : (
               <form className="flex flex-col gap-3" onSubmit={(event) => {
                 event.preventDefault();
                 void run(() => rpc("submit_round_answer", { p_code: room.code, p_answer: answer }));
               }}>
+                <p className="text-sm text-nf-gray">Invia una sola risposta prima che il timer arrivi a zero. Non potrai modificarla.</p>
                 <label htmlFor="round-answer">La tua risposta</label>
                 <textarea id="round-answer" className="field min-h-28" maxLength={500} required
                   value={answer} onChange={(event) => setAnswer(event.target.value)} />
@@ -132,6 +144,7 @@ export function Turn({ room, players, onRoomRefresh }: {
         )}
         {state?.status === "judge_review" && (
           <div className="mt-5 space-y-4">
+            <h2 className="text-xl font-bold">Il giudice sceglie la risposta migliore</h2>
             <p className="text-xl font-bold">{state.question}</p>
             <p className="text-nf-gray">Il giudice valuta {state.answer_count} risposte anonime.</p>
             {state.is_judge ? (
@@ -162,14 +175,16 @@ export function Turn({ room, players, onRoomRefresh }: {
               )
             ) : (
               <p>
-                {state.judge_online ? "Il giudice sta scegliendo la risposta migliore…" :
-                  "Il giudice risulta disconnesso."}
+                {state.judge_online
+                  ? "Il giudice sta scegliendo la risposta migliore…"
+                  : "Il giudice è disconnesso. Se non rientra entro 45 secondi, l'host subentrerà automaticamente."}
               </p>
             )}
           </div>
         )}
         {state?.status === "reveal" && (
           <div className="mt-5 space-y-4">
+            <h2 className="text-xl font-bold">Reveal del round</h2>
             <p className="text-2xl font-bold">{state.question}</p>
             {state.answers.length === 0 ? (
               <p>Nessuna risposta ricevuta: nessun punto assegnato.</p>
@@ -196,11 +211,18 @@ export function Turn({ room, players, onRoomRefresh }: {
         📺 Apri schermo TV
       </a>
       {state?.status === "reveal" && state.is_host && (
-        <button className="btn" disabled={busy} onClick={() => void run(
-          () => rpc("next_round", { p_code: room.code, p_round: state.round }),
-        )}>
-          {state.round >= room.total_rounds ? "Termina partita" : "Prossimo round ➡️"}
-        </button>
+        <>
+          <p className="text-center text-sm text-nf-gray">
+            {state.round >= room.total_rounds
+              ? "La partita è conclusa: mostra la classifica finale."
+              : "Quando tutti hanno visto il risultato, l'host può avviare il round successivo."}
+          </p>
+          <button className="btn" disabled={busy} onClick={() => void run(
+            () => rpc("next_round", { p_code: room.code, p_round: state.round }),
+          )}>
+            {state.round >= room.total_rounds ? "Termina partita" : "Prossimo round ➡️"}
+          </button>
+        </>
       )}
       {error && <p role="alert" className="text-nf-red">{error}</p>}
     </>
