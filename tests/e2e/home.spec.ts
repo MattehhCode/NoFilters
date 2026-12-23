@@ -38,6 +38,24 @@ test("account registration remains optional and starts with email verification",
   await expect(page.getByLabel("Password")).toHaveCount(0);
 });
 
+test("forgot password requests a recovery link without exposing account existence", async ({ page }) => {
+  let recoveryRequested = false;
+  await page.route("**/auth/v1/recover*", async (route) => {
+    recoveryRequested = true;
+    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/");
+  await page.locator('summary[aria-label="Account (facoltativo)"]').click();
+  await page.getByRole("button", { name: "Accedi", exact: true }).first().click();
+  await page.getByRole("button", { name: "Hai dimenticato la password?" }).click();
+  await expect(page.getByLabel("Email account")).toBeVisible();
+  await page.getByLabel("Email account").fill("player@example.com");
+  await page.getByRole("button", { name: "Invia link di recupero" }).click();
+  await expect(page.getByRole("status")).toContainText("Se l'indirizzo è registrato");
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+  expect(recoveryRequested).toBe(true);
+});
+
 test("home help explains the game in three steps", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Come si gioca" }).click();
@@ -47,7 +65,7 @@ test("home help explains the game in three steps", async ({ page }) => {
 
 test("expired email verification links show recovery guidance and clean the URL", async ({ page }) => {
   await page.goto("/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=");
-  await expect(page.locator("p[role='alert']")).toContainText("Il link di verifica è scaduto o è già stato usato");
+  await expect(page.locator("p[role='alert']")).toContainText("Il link è scaduto o è già stato usato");
   await expect(page).toHaveURL(/\/$/);
 });
 

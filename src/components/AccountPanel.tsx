@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ensureUser, supabase } from "@/lib/supabase";
 
-type AccountMode = "register" | "sign-in";
+type AccountMode = "register" | "sign-in" | "forgot-password";
 
 export function AccountPanel() {
   const accountDetails = useRef<HTMLDetailsElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveringPassword, setRecoveringPassword] = useState(false);
   const [mode, setMode] = useState<AccountMode>("register");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -24,8 +26,8 @@ export function AccountPanel() {
       if (accountDetails.current) accountDetails.current.open = true;
       setError(
         authParams.get("error_code") === "otp_expired"
-          ? "Il link di verifica è scaduto o è già stato usato. Puoi inviarne uno nuovo qui sotto."
-          : "La verifica dell'email non è riuscita. Puoi inviare un nuovo link qui sotto.",
+          ? "Il link è scaduto o è già stato usato. Richiedine uno nuovo dal pannello account o da Accedi."
+          : "La verifica non è riuscita. Richiedi un nuovo link e riprova.",
       );
       window.history.replaceState(
         window.history.state,
@@ -35,11 +37,19 @@ export function AccountPanel() {
     }
 
     const client = supabase();
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       const currentUser = session?.user ?? null;
       setUser(currentUser);
       setEmail(currentUser?.new_email ?? currentUser?.email ?? "");
+      if (event === "PASSWORD_RECOVERY") {
+        if (accountDetails.current) accountDetails.current.open = true;
+        setRecoveringPassword(true);
+        setPassword("");
+        setConfirmPassword("");
+        setError("");
+        setNotice("Link valido. Scegli una nuova password.");
+      }
     });
 
     return () => {
@@ -59,7 +69,24 @@ export function AccountPanel() {
     setNotice("");
 
     try {
-      if (mode === "sign-in") {
+      if (recoveringPassword) {
+        if (password.length < 8) throw new Error("La password deve contenere almeno 8 caratteri.");
+        if (password !== confirmPassword) throw new Error("Le password non coincidono.");
+        const { data, error: passwordError } = await supabase().auth.updateUser({ password });
+        if (passwordError) throw passwordError;
+        setUser(data.user);
+        setRecoveringPassword(false);
+        setPassword("");
+        setConfirmPassword("");
+        setMode("sign-in");
+        setNotice("Password aggiornata. Puoi accedere con la nuova password.");
+      } else if (mode === "forgot-password") {
+        const { error: recoveryError } = await supabase().auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin,
+        });
+        if (recoveryError) throw recoveryError;
+        setNotice("Se l'indirizzo è registrato, riceverai un link per impostare una nuova password.");
+      } else if (mode === "sign-in") {
         const { data, error: signInError } = await supabase().auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -68,6 +95,7 @@ export function AccountPanel() {
         setUser(data.user);
         setEmail(data.user.email ?? email);
         setPassword("");
+        setConfirmPassword("");
         setNotice("Accesso effettuato.");
       } else {
         let currentUser = user;
@@ -85,6 +113,7 @@ export function AccountPanel() {
           if (passwordError) throw passwordError;
           setUser(data.user);
           setPassword("");
+          setConfirmPassword("");
           setNotice("Account attivato. La tua sessione ospite è stata conservata.");
         } else if (currentUser?.is_anonymous) {
           const { data, error: emailError } = await supabase().auth.updateUser(
@@ -137,6 +166,8 @@ export function AccountPanel() {
       setUser(null);
       setEmail("");
       setPassword("");
+      setConfirmPassword("");
+      setRecoveringPassword(false);
       setMode("register");
       setNotice("Hai chiuso la sessione. Potrai continuare come ospite.");
     } catch (reason) {
@@ -164,7 +195,39 @@ export function AccountPanel() {
           personali e, quando saranno disponibili, gli acquisti.
         </p>
 
-        {hasVerifiedAccount ? (
+        {recoveringPassword ? (
+          <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
+            <p className="text-sm text-nf-gray">Scegli una password di almeno 8 caratteri.</p>
+            <label htmlFor="recovery-new-password">Nuova password</label>
+            <input
+              id="recovery-new-password"
+              className="field"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <label htmlFor="recovery-confirm-password">Conferma nuova password</label>
+            <input
+              id="recovery-confirm-password"
+              className="field"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
+            {confirmPassword && password !== confirmPassword && (
+              <p role="alert" className="text-sm text-nf-red">Le password non coincidono.</p>
+            )}
+            <button className="btn" disabled={busy || password.length < 8 || password !== confirmPassword}>
+              {busy ? "Salvataggio…" : "Aggiorna password"}
+            </button>
+          </form>
+        ) : hasVerifiedAccount ? (
           <div className="space-y-3">
             <p role="status">Account verificato: {user?.email}</p>
             <button type="button" className="btn" disabled={busy} onClick={() => void signOut()}>
@@ -183,7 +246,7 @@ export function AccountPanel() {
               {busy ? "Un attimo…" : "Completa account"}
             </button>
           </form>
-        ) : isGuest && pendingEmail ? (
+        ) : isGuest && pendingEmail && mode !== "forgot-password" ? (
           <div className="space-y-3">
             <p role="status">
               Verifica l&apos;indirizzo {pendingEmail} aprendo il link su questo stesso dispositivo.
@@ -217,39 +280,76 @@ export function AccountPanel() {
           </div>
         ) : (
           <>
-            <div className="flex gap-4 text-sm">
-              <button type="button" className="underline" aria-pressed={mode === "register"}
-                onClick={() => { setMode("register"); setError(""); setNotice(""); }}>
-                Crea account
+            {mode === "forgot-password" ? (
+              <button
+                type="button"
+                className="mt-4 text-sm text-nf-gray underline"
+                onClick={() => { setMode("sign-in"); setError(""); setNotice(""); }}
+              >
+                Torna all&apos;accesso
               </button>
-              <button type="button" className="underline" aria-pressed={mode === "sign-in"}
-                onClick={() => { setMode("sign-in"); setError(""); setNotice(""); }}>
-                Accedi
-              </button>
-            </div>
-            <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
-              <label htmlFor="account-email">Email</label>
-              <input id="account-email" className="field" type="email" autoComplete="email"
-                required value={email} onChange={(event) => setEmail(event.target.value)} />
-              {mode === "register" ? (
-                <p className="text-sm text-nf-gray">Dopo la verifica email imposterai la password.</p>
-              ) : (
-                <>
-                  <label htmlFor="account-password">Password</label>
-                  <input id="account-password" className="field" type="password" autoComplete="current-password"
-                    required value={password} onChange={(event) => setPassword(event.target.value)} />
-                </>
-              )}
-              {mode === "sign-in" && isGuest && (
+            ) : (
+              <div className="mt-4 flex gap-4 text-sm">
+                <button type="button" className="underline" aria-pressed={mode === "register"}
+                  onClick={() => { setMode("register"); setError(""); setNotice(""); }}>
+                  Crea account
+                </button>
+                <button type="button" className="underline" aria-pressed={mode === "sign-in"}
+                  onClick={() => { setMode("sign-in"); setError(""); setNotice(""); }}>
+                  Accedi
+                </button>
+              </div>
+            )}
+            {mode === "forgot-password" ? (
+              <form className="mt-3 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
                 <p className="text-sm text-nf-gray">
-                  Accedendo a un account esistente, la sessione ospite corrente verrà sostituita.
-                  Per conservare questa identità, crea un account da ospite.
+                  Inserisci l&apos;email del tuo account. Ti invieremo un link per scegliere una nuova password.
                 </p>
-              )}
-              <button className="btn" disabled={busy || !email.trim() || (mode === "sign-in" && !password)}>
-                {busy ? "Un attimo…" : mode === "register" ? "Invia email di verifica" : "Accedi"}
-              </button>
-            </form>
+                <label htmlFor="account-email">Email account</label>
+                <input id="account-email" className="field" type="email" autoComplete="email"
+                  required value={email} onChange={(event) => setEmail(event.target.value)} />
+                <button className="btn" disabled={busy || !email.trim()}>
+                  {busy ? "Invio…" : "Invia link di recupero"}
+                </button>
+              </form>
+            ) : (
+              <form className="mt-3 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
+                <label htmlFor="account-email">Email</label>
+                <input id="account-email" className="field" type="email" autoComplete="email"
+                  required value={email} onChange={(event) => setEmail(event.target.value)} />
+                {mode === "register" ? (
+                  <p className="text-sm text-nf-gray">Dopo la verifica email imposterai la password.</p>
+                ) : (
+                  <>
+                    <label htmlFor="account-password">Password</label>
+                    <input id="account-password" className="field" type="password" autoComplete="current-password"
+                      required value={password} onChange={(event) => setPassword(event.target.value)} />
+                    <button
+                      type="button"
+                      className="self-start text-sm text-nf-gray underline"
+                      onClick={() => {
+                        setMode("forgot-password");
+                        setPassword("");
+                        setConfirmPassword("");
+                        setError("");
+                        setNotice("");
+                      }}
+                    >
+                      Hai dimenticato la password?
+                    </button>
+                  </>
+                )}
+                {mode === "sign-in" && isGuest && (
+                  <p className="text-sm text-nf-gray">
+                    Accedendo a un account esistente, la sessione ospite corrente verrà sostituita.
+                    Per conservare questa identità, crea un account da ospite.
+                  </p>
+                )}
+                <button className="btn" disabled={busy || !email.trim() || (mode === "sign-in" && !password)}>
+                  {busy ? "Un attimo…" : mode === "register" ? "Invia email di verifica" : "Accedi"}
+                </button>
+              </form>
+            )}
           </>
         )}
 

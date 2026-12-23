@@ -81,8 +81,10 @@ sono gratuiti; i pagamenti non sono ancora implementati.
 
 La registrazione collega l'email all'identità ospite corrente: l'utente verifica prima l'indirizzo
 e poi sceglie una password di almeno 8 caratteri. Accedere invece a un account preesistente
-sostituisce l'identità ospite corrente. Il database conserva la base per i futuri diritti dei
-pacchetti, ma non esistono ancora checkout o acquisti simulati.
+sostituisce l'identità ospite corrente. Dalla schermata **Accedi**, **Hai dimenticato la password?**
+invia un link di recupero; il link riapre il sito per impostare una nuova password. Aggiungi
+l'origine del sito alla redirect allow list Supabase. Il database conserva la base per i futuri
+diritti dei pacchetti, ma non esistono ancora checkout o acquisti simulati.
 
 ## Provare una partita
 

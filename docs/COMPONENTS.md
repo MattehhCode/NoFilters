@@ -3,7 +3,7 @@
 | Elemento | Props / valore | Ruolo |
 |---|---|---|
 | `Home` | nessuna | crea o raggiunge una stanza; mostra istruzioni e accesso account opzionale |
-| `AccountPanel` | nessuna | account ospite, verifica email, password e accesso da pannello compatto |
+| `AccountPanel` | nessuna | account ospite, verifica email, accesso e recupero password |
 | `Logo` | nessuna | titolo |
 | `ProfileForm` | `submitLabel, onSubmit(nickname, emoji)` | scelta di nickname ed emoji |
 | `Lobby` | `room, players, me, onStart, onLeave, onRoomRefresh` | codice copiabile, QR, presenza, mazzi nel pannello rapido, avvio, TV e uscita |

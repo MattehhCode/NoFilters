@@ -54,6 +54,9 @@ vengono confrontate con l'orologio PostgreSQL.
 - La registrazione collega l'email all'identità ospite esistente, richiede la verifica dell'indirizzo
   e poi l'impostazione di una password di almeno 8 caratteri. Il login a un account preesistente
   sostituisce la sessione ospite e non trasferisce eventuali partite.
+- Dalla modalità di accesso, il recupero password invia un link Supabase con redirect all'origine
+  corrente. Il link valido emette `PASSWORD_RECOVERY` e permette di impostare una nuova password;
+  l'origine deve essere presente nella redirect allow list Supabase.
 - I finalisti non possono votare; gli altri giocatori votano una sola volta. Se non c'è una giuria
   esterna o il voto non produce un vincitore unico, il primo posto resta condiviso.
 - L'audio di sottofondo è scelto dall'host e condiviso tramite lo stato della stanza. Ogni browser
