@@ -74,6 +74,56 @@ do $$ begin
     = 'https://cdn.example.com/music.mp3?token=public', 'la TV non riceve il link audio';
 end $$;
 
+select pg_temp.as_user(2);
+select pg_temp.fails(format(
+  'select public.set_room_question_packs(%L, ARRAY[''base'', ''friends_night''])', :'code'
+));
+select pg_temp.as_user(1);
+select public.set_room_question_packs(:'code', ARRAY['base', 'friends_night']);
+reset role;
+do $$ begin
+  assert (
+    select enabled_question_pack_ids = ARRAY['base', 'friends_night']
+    from public.rooms where code = current_setting('test.code')
+  ), 'l''host non salva i mazzi selezionati';
+  assert jsonb_array_length(public.get_question_pack_catalog()) = 2,
+    'il catalogo non restituisce i mazzi disponibili';
+end $$;
+reset role;
+insert into public.question_packs (id, name, description, is_free)
+  values ('test_paid', 'Mazzo test', 'Solo per il test SQL.', false);
+insert into auth.users (id, email_confirmed_at, is_anonymous)
+  values ('00000000-0000-0000-0000-000000000001', null, true);
+insert into public.user_pack_entitlements (user_id, pack_id)
+  values ('00000000-0000-0000-0000-000000000001', 'test_paid');
+set role authenticated;
+select pg_temp.as_user(1);
+do $$ begin
+  assert not (
+    select (pack->>'is_available')::boolean
+    from jsonb_array_elements(public.get_question_pack_catalog()) as entries(pack)
+    where pack->>'id' = 'test_paid'
+  ), 'un account ospite non deve poter usare un pacchetto acquistabile';
+end $$;
+select pg_temp.fails(format(
+  'select public.set_room_question_packs(%L, ARRAY[''base'', ''friends_night'', ''test_paid''])',
+  :'code'
+));
+reset role;
+update auth.users set email_confirmed_at = clock_timestamp(), is_anonymous = false
+  where id = '00000000-0000-0000-0000-000000000001';
+set role authenticated;
+select pg_temp.as_user(1);
+do $$ begin
+  assert (
+    select (pack->>'is_available')::boolean
+    from jsonb_array_elements(public.get_question_pack_catalog()) as entries(pack)
+    where pack->>'id' = 'test_paid'
+  ), 'un account con email verificata e diritto deve poter usare il pacchetto';
+end $$;
+select public.set_room_question_packs(:'code', ARRAY['base', 'friends_night', 'test_paid']);
+select public.set_room_question_packs(:'code', ARRAY['base', 'friends_night']);
+
 select pg_temp.as_user(99);
 do $$ begin assert (select count(*) from public.players) = 0, 'un estraneo non deve leggere'; end $$;
 select pg_temp.fails('update public.rooms set status = ''ended''');
@@ -93,19 +143,36 @@ select pg_temp.fails(format('select public.roll_question_card(%L)', :'code'));
 select set_config('test.uid', :'judgeuid', false);
 select (public.roll_question_card(:'code')->>'id') as first_card_id \gset
 select (public.roll_question_card(:'code')->>'id') as second_card_id \gset
+select pg_temp.fails(format('select public.roll_question_card(%L)', :'code'));
 select set_config('test.first_card_id', :'first_card_id', false);
 select set_config('test.second_card_id', :'second_card_id', false);
+reset role;
 do $$ begin
   assert current_setting('test.first_card_id') <> current_setting('test.second_card_id'),
     'il dado ha ripetuto una carta nella stessa partita';
+  assert (
+    select c.pack_id = any(ARRAY['base', 'friends_night'])
+    from public.game_rounds r
+    join public.question_cards c on c.id = r.question_card_id
+    where r.room_code = current_setting('test.code') and r.round_number = 1
+  ), 'il dado ha ignorato i mazzi selezionati';
 end $$;
+set role authenticated;
 select public.submit_round_question(:'code', 'Qual e la tua risposta?');
 do $$
 declare state jsonb := public.get_round_state(current_setting('test.code'));
 begin
   assert state->>'status' = 'players_answering', 'la domanda non avvia le risposte';
   assert state->>'question' = 'Qual e la tua risposta?', 'la domanda non viene salvata';
-  assert (state->>'remaining_seconds')::int between 85 and 90, 'timer server non inizializzato a 90 secondi';
+  assert state->>'can_extend_time' = 'true', 'il giudice non riceve il potere del tempo extra';
+end $$;
+select public.extend_answer_time(:'code');
+select pg_temp.fails(format('select public.extend_answer_time(%L)', :'code'));
+do $$ begin
+  assert (public.get_round_state(current_setting('test.code'))->>'remaining_seconds')::int between 100 and 105,
+    'il potere non aggiunge 15 secondi al timer';
+  assert public.get_round_state(current_setting('test.code'))->>'can_extend_time' = 'false',
+    'il tempo extra può essere usato più di una volta';
 end $$;
 select user_id as answeruid from public.players
 where room_code = :'code' and id <> (select current_judge_id from public.rooms where code = :'code')
@@ -120,6 +187,14 @@ select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code'
 select set_config('test.uid', :'answeruid', false);
 select public.submit_round_answer(:'code', 'La risposta vincente');
 select pg_temp.fails(format('select public.submit_round_answer(%L, %L)', :'code', 'seconda risposta'));
+do $$ begin
+  assert public.get_round_state(current_setting('test.code'))->>'can_edit_answer' = 'true',
+    'la seconda chance non è disponibile dopo il primo invio';
+end $$;
+select public.edit_round_answer(:'code', 'La risposta vincente modificata');
+select pg_temp.fails(format(
+  'select public.edit_round_answer(%L, %L)', :'code', 'seconda modifica'
+));
 reset role;
 do $$
 begin
@@ -133,7 +208,8 @@ do $$
 declare state jsonb := public.get_round_state(current_setting('test.code'));
 begin
   assert state->>'status' = 'players_answering', 'round chiuso prima della deadline';
-  assert state->>'my_answer' = 'La risposta vincente', 'la risposta del giocatore non viene conservata';
+  assert state->>'my_answer' = 'La risposta vincente modificata', 'la seconda chance non modifica la risposta';
+  assert state->>'can_edit_answer' = 'false', 'la seconda chance può essere usata più volte';
   assert jsonb_array_length(state->'answers') = 0, 'un giocatore vede le risposte altrui';
 end $$;
 reset role;
@@ -156,7 +232,7 @@ declare state jsonb := public.get_round_state(current_setting('test.code'));
 begin
   assert state->>'status' = 'judge_review', 'il round non attende la valutazione';
   assert jsonb_array_length(state->'answers') = 1, 'il giudice non riceve tutte le risposte anonime';
-  assert state->'answers'->0->>'text' = 'La risposta vincente', 'contenuto risposta errato';
+  assert state->'answers'->0->>'text' = 'La risposta vincente modificata', 'contenuto risposta errato';
   assert not (state->'answers'->0 ? 'nickname'), 'l''identita deve restare anonima durante la valutazione';
 end $$;
 select pg_temp.fails(format('select public.skip_round_winner(%L)', :'code'));

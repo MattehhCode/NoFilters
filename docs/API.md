@@ -13,10 +13,14 @@ lato database. È richiesta una sessione Supabase, anche anonima.
 | `next_round` | `p_code, p_round` | host | passa al round successivo o avvia lo spareggio se il primo posto è pari |
 | `heartbeat_room` | `p_code` | membro | aggiorna la presenza e trasferisce l'host inattivo |
 | `set_room_background_media` | `p_code, p_media_url` | host | imposta o rimuove un link YouTube valido o un URL HTTPS diretto a un file audio |
-| `roll_question_card` | `p_code` | giudice corrente | estrae una domanda non ancora usata nella partita |
+| `get_question_pack_catalog` | nessuno | giocatore autenticato, anche ospite | restituisce i mazzi attivi e quelli utilizzabili dall'identità corrente |
+| `set_room_question_packs` | `p_code, p_pack_ids` | host, solo in lobby | sceglie i mazzi che il dado e la Card Finale useranno nella partita |
+| `roll_question_card` | `p_code` | giudice corrente | estrae una domanda non ancora usata dai mazzi selezionati; permette un solo rilancio per partita |
 | `view_room_tv` | `p_token` | token TV | restituisce i dati essenziali in sola lettura |
 | `submit_round_question` | `p_code, p_question` | giudice corrente | salva la domanda e avvia il timer server-side di 90 secondi |
-| `submit_round_answer` | `p_code, p_answer` | giocatore, escluso il giudice | invia una sola risposta prima della deadline |
+| `submit_round_answer` | `p_code, p_answer` | giocatore, escluso il giudice | invia una risposta prima della deadline |
+| `edit_round_answer` | `p_code, p_answer` | giocatore che ha già risposto, escluso il giudice | usa la seconda chance per modificare una sola volta la propria risposta |
+| `extend_answer_time` | `p_code` | giudice corrente | aggiunge 15 secondi al timer, una sola volta per partita |
 | `get_round_state` | `p_code` | membro | fornisce lo stato adatto al ruolo, senza esporre risposte premature |
 | `choose_round_winner` | `p_code, p_answer_id` | giudice corrente | sceglie il vincitore, assegna un punto e apre il reveal |
 | `skip_round_winner` | `p_code` | giudice corrente, se non ci sono risposte | apre il reveal senza vincitore né punti |
@@ -25,9 +29,10 @@ lato database. È richiesta una sessione Supabase, anche anonima.
 | `get_final_tiebreak_state` | `p_code` | membro | restituisce lo stato dello spareggio senza esporre autori prima del voto |
 | `get_final_results` | `p_code` | membro, partita conclusa | restituisce i vincitori definitivi e l'esito dello spareggio |
 
-Le domande sono limitate a 300 caratteri, le risposte a 500. Il database accetta una sola
-risposta per giocatore e round; una risposta inviata non può essere modificata. Il timer dura
-90 secondi e la scadenza viene confrontata con l'orologio PostgreSQL.
+Le domande sono limitate a 300 caratteri, le risposte a 500. Ogni giocatore può inviare una sola
+risposta per round e modificarla una sola volta con la seconda chance, prima della deadline. Il
+timer parte da 90 secondi; il giudice può aggiungere 15 secondi una volta per partita. Le scadenze
+vengono confrontate con l'orologio PostgreSQL.
 
 ## Realtime e sincronizzazione
 
@@ -41,6 +46,14 @@ risposta per giocatore e round; una risposta inviata non può essere modificata.
   rotazione mantiene il giudice previsto e rimuove un'eventuale risposta dell'host.
 - `pg_cron` elimina stanze inattive da 24 ore e contatori rate-limit scaduti ogni 15 minuti.
 - Il dado pesca carte curate in sei categorie e non ripete le carte già estratte nella stanza.
+- Il mazzo base e "Serata tra amici" sono gratuiti durante il beta test. L'host seleziona i mazzi
+  in lobby; gli ospiti non devono possedere i pacchetti selezionati. Il database verifica i diritti
+  per qualsiasi pacchetto non gratuito.
+- Il rilancio del dado e il tempo extra sono poteri condivisi, ciascuno una volta per partita;
+  la seconda chance è una volta per giocatore e partita. I relativi RPC ne impediscono il riuso.
+- La registrazione collega l'email all'identità ospite esistente, richiede la verifica dell'indirizzo
+  e poi l'impostazione di una password di almeno 8 caratteri. Il login a un account preesistente
+  sostituisce la sessione ospite e non trasferisce eventuali partite.
 - I finalisti non possono votare; gli altri giocatori votano una sola volta. Se non c'è una giuria
   esterna o il voto non produce un vincitore unico, il primo posto resta condiviso.
 - L'audio di sottofondo è scelto dall'host e condiviso tramite lo stato della stanza. Ogni browser
@@ -49,3 +62,5 @@ risposta per giocatore e round; una risposta inviata non può essere modificata.
 
 Il rate limit è per identità Supabase, non per indirizzo IP: non sostituisce la protezione DDoS.
 Le richieste che falliscono e annullano una transazione non conservano il contatore.
+Il checkout non è ancora implementato: gli account verificati e la tabella dei diritti preparano
+la fase di monetizzazione, ma non vengono simulati acquisti.

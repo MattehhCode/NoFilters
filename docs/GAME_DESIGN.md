@@ -32,10 +32,23 @@
 - La card finale mostra i vincitori e la classifica completa sia nella stanza sia sulla TV.
 - La musica accetta un link HTTPS diretto a un file audio oppure un link YouTube. YouTube usa il
   player ufficiale visibile; il video non viene nascosto né convertito in audio.
+- In lobby l'host sceglie i mazzi della partita. Il mazzo base e il pacchetto beta "Serata tra amici"
+  sono gratuiti; tutti i giocatori possono usarli anche come ospiti. I pacchetti futuri potranno
+  essere associati a diritti d'acquisto verificati lato database.
+- Tre poteri sono disponibili una volta per partita: il giudice può rilanciare il dado una volta,
+  ogni giocatore può modificare la propria risposta una volta prima della scadenza e il giudice può
+  aggiungere 15 secondi al timer una volta. Il database applica i limiti.
+- L'accesso resta ospite per impostazione predefinita. Per creare un account si collega l'email
+  all'identità ospite, si verifica l'indirizzo e poi si imposta una password di almeno 8 caratteri.
+  Accedere a un account preesistente sostituisce l'identità ospite corrente.
 
 ## Limiti noti
 - Se tutti i browser si chiudono, la partita resta in pausa fino al rientro di un giocatore.
 - La pulizia programmata richiede `pg_cron`, abilitato dalla migrazione se disponibile nel progetto.
-- Non esiste ancora accesso con account: l'identità è anonima e dipende dalla sessione del browser.
+- Gli acquisti e il checkout non sono ancora implementati; il catalogo e i diritti dei pacchetti
+  costituiscono la base per integrarli nella fase di monetizzazione.
+- L'account ospite non verificato resta legato al browser; verifica email e password lo rendono
+  recuperabile. L'accesso a un account preesistente non trasferisce automaticamente una partita
+  avviata con un'identità ospite diversa.
 - Il limite RPC è per identità, non per IP; non è una protezione contro attacchi distribuiti.
 - Il player YouTube è indipendente su ogni dispositivo e può richiedere un tocco per avviare la riproduzione.

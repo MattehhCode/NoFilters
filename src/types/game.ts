@@ -20,6 +20,7 @@ export interface Room {
   total_rounds: number;
   current_judge_id: string | null;
   background_media_url: string | null;
+  enabled_question_pack_ids: string[];
 }
 
 export interface Player {

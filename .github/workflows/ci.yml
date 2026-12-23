@@ -65,4 +65,5 @@ jobs:
             -f supabase/migrations/20261223110000_background_audio_url.sql \
             -f supabase/migrations/20261223113000_background_media_youtube.sql \
             -f supabase/migrations/20261223120000_question_dice_final_tiebreak.sql \
+            -f supabase/migrations/20261223140000_week_7_8_powers_packs_accounts.sql \
             -f supabase/tests/game_test.sql

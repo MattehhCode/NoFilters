@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AccountPanel } from "@/components/AccountPanel";
 import { Logo } from "@/components/Logo";
 import { ProfileForm } from "@/components/ProfileForm";
 import { rpc } from "@/lib/supabase";
@@ -42,6 +43,7 @@ export default function Home() {
           value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
         <button className="btn" disabled={code.length !== 4}>🔗 Unisciti</button>
       </form>
+      <AccountPanel />
     </>
   );
 }

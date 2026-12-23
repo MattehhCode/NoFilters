@@ -15,18 +15,22 @@ export function supabase() {
 let signingIn: Promise<string> | undefined;
 
 /** Accesso anonimo: ogni browser ha la sua identità, senza registrazione. */
-export function ensureUser(): Promise<string> {
-  signingIn ??= (async () => {
-    const { data } = await supabase().auth.getSession();
-    if (data.session) return data.session.user.id;
-    const res = await supabase().auth.signInAnonymously();
-    if (res.error) throw res.error;
-    return res.data.user!.id;
-  })().catch((e) => {
-    signingIn = undefined;
-    throw e;
+export async function ensureUser(): Promise<string> {
+  const { data, error } = await supabase().auth.getSession();
+  if (error) throw error;
+  if (data.session) return data.session.user.id;
+  if (signingIn) return signingIn;
+
+  signingIn = supabase().auth.signInAnonymously().then(({ data: result, error: signInError }) => {
+    if (signInError) throw signInError;
+    if (!result.user) throw new Error("Impossibile creare la sessione ospite");
+    return result.user.id;
   });
-  return signingIn;
+  try {
+    return await signingIn;
+  } finally {
+    signingIn = undefined;
+  }
 }
 
 export async function rpc<T = void>(fn: string, args: Record<string, unknown>): Promise<T> {

@@ -55,6 +55,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     content = (
       <Lobby room={room} players={players} me={me}
         onStart={() => run(() => rpc("start_game", { p_code: code }))}
+        onRoomRefresh={refresh}
         onLeave={() => run(async () => {
           await rpc("leave_room", { p_code: code });
           router.push("/");

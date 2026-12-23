@@ -26,6 +26,15 @@ test("home renders the profile form and join form", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Un party game da 3 a 8 giocatori" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Crea Stanza" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Unisciti" })).toBeVisible();
+  await expect(page.getByText("Account (facoltativo)")).toBeVisible();
+});
+
+test("account registration remains optional and starts with email verification", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Account (facoltativo)").click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Invia email di verifica" })).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveCount(0);
 });
 
 test("home join form fits a narrow mobile viewport", async ({ page }) => {

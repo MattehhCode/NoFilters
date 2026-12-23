@@ -1,6 +1,11 @@
 -- SOLO per test su Postgres locale: imita ruoli, auth.uid() e publication di Supabase.
 create role anon; create role authenticated;
 create schema auth;
+create table auth.users (
+  id uuid primary key,
+  email_confirmed_at timestamptz,
+  is_anonymous boolean not null default true
+);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 create schema cron;

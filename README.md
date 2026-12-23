@@ -3,13 +3,15 @@
 Party game multiplayer per browser. A ogni round un giudice scrive una domanda, gli altri
 giocatori inviano una risposta entro il timer e il giudice sceglie la vincitrice.
 
-**Stato:** settimane 1–6 della roadmap. Il progetto include lobby, stanze con codice e QR,
+**Stato:** settimane 1–6 completate; settimana 7–8 in implementazione. Il progetto include lobby, stanze con codice e QR,
 rotazione dei giudici, dado delle domande, risposte, timer server-side, reveal, spareggio per il
 primo posto e classifica finale.
 Le funzioni pianificate sono elencate nella [roadmap](docs/ROADMAP.md).
 
 L'host può impostare un link HTTPS diretto a un file audio pubblico oppure un link YouTube. I video
 YouTube vengono riprodotti nel player ufficiale visibile, senza estrarre l'audio separatamente.
+Le partite restano accessibili come ospite. Il mazzo base e il pacchetto beta "Serata tra amici"
+sono gratuiti; i pagamenti non sono ancora implementati.
 
 ## Requisiti
 
@@ -35,7 +37,9 @@ YouTube vengono riprodotti nel player ufficiale visibile, senza estrarre l'audio
    supabase status -o env
    ```
 
-   La configurazione locale abilita già l'accesso anonimo. `db reset` ricrea il database e
+   La configurazione locale abilita accesso anonimo, verifica email e password minime di 8 caratteri.
+   I messaggi di verifica locali sono consultabili in Inbucket (`http://127.0.0.1:54324`).
+   `db reset` ricrea il database e
    applica tutte le migrazioni; usalo solo se non devi conservare dati locali.
 
 3. Crea il file di configurazione:
@@ -57,8 +61,13 @@ YouTube vengono riprodotti nel player ufficiale visibile, senza estrarre l'audio
 
 ## Collegare un progetto Supabase hosted
 
-1. Nel dashboard abilita **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
-2. Accedi alla CLI e collega il progetto:
+1. Nel dashboard abilita **Authentication → Sign In / Providers → Allow anonymous sign-ins** e
+   l'accesso Email. In **Authentication → Settings** richiedi la conferma email e imposta la
+   password minima a 8 caratteri. Per inviare email agli utenti in produzione configura un SMTP
+   affidabile; il mittente di test Supabase ha limiti restrittivi.
+2. In **Authentication → URL Configuration** imposta l'URL del sito e aggiungi gli URL di callback
+   dei tuoi ambienti alla redirect allow list.
+3. Accedi alla CLI e collega il progetto:
 
    ```powershell
    supabase login
@@ -68,7 +77,12 @@ YouTube vengono riprodotti nel player ufficiale visibile, senza estrarre l'audio
 
    La CLI chiederà la password del database. Usa `db push` per mantenere la cronologia delle
    migrazioni; evita di eseguire gli stessi file manualmente in SQL Editor.
-3. Imposta URL e chiave anon/publishable hosted in `.env.local`, quindi avvia Next.js.
+4. Imposta URL e chiave anon/publishable hosted in `.env.local`, quindi avvia Next.js.
+
+La registrazione collega l'email all'identità ospite corrente: l'utente verifica prima l'indirizzo
+e poi sceglie una password di almeno 8 caratteri. Accedere invece a un account preesistente
+sostituisce l'identità ospite corrente. Il database conserva la base per i futuri diritti dei
+pacchetti, ma non esistono ancora checkout o acquisti simulati.
 
 ## Provare una partita
 

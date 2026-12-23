@@ -1,15 +1,65 @@
 "use client";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { rpc } from "@/lib/supabase";
 import { isPlayerOnline, MAX_PLAYERS, MIN_PLAYERS, type Player, type Room } from "@/types/game";
 
-export function Lobby({ room, players, me, onStart, onLeave }: {
-  room: Room; players: Player[]; me: Player; onStart: () => void; onLeave: () => void;
+interface QuestionPack {
+  id: string;
+  name: string;
+  description: string;
+  is_free: boolean;
+  is_available: boolean;
+}
+
+export function Lobby({ room, players, me, onStart, onLeave, onRoomRefresh }: {
+  room: Room;
+  players: Player[];
+  me: Player;
+  onStart: () => void;
+  onLeave: () => void;
+  onRoomRefresh: () => Promise<void>;
 }) {
   const [url, setUrl] = useState("");
+  const [packs, setPacks] = useState<QuestionPack[]>([]);
+  const [selectedPacks, setSelectedPacks] = useState(room.enabled_question_pack_ids ?? ["base"]);
+  const [packsBusy, setPacksBusy] = useState(false);
+  const [packError, setPackError] = useState("");
   useEffect(() => setUrl(`${window.location.origin}/room/${room.code}`), [room.code]);
+  useEffect(() => {
+    let active = true;
+    void rpc<QuestionPack[]>("get_question_pack_catalog", {})
+      .then((catalog) => { if (active) setPacks(catalog); })
+      .catch((error: unknown) => {
+        if (active) setPackError(error instanceof Error ? error.message : "Impossibile caricare i mazzi.");
+      });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    setSelectedPacks(room.enabled_question_pack_ids ?? ["base"]);
+  }, [room.enabled_question_pack_ids]);
+
   const isHost = room.host_id === me.id;
   const onlineCount = players.filter((player) => isPlayerOnline(player)).length;
+
+  async function togglePack(packId: string, enabled: boolean) {
+    const previous = selectedPacks;
+    const next = enabled
+      ? [...previous, packId]
+      : previous.filter((id) => id !== packId);
+    setSelectedPacks(next);
+    setPacksBusy(true);
+    setPackError("");
+    try {
+      await rpc("set_room_question_packs", { p_code: room.code, p_pack_ids: next });
+      await onRoomRefresh();
+    } catch (error) {
+      setSelectedPacks(previous);
+      setPackError(error instanceof Error ? error.message : "Impossibile aggiornare i mazzi.");
+    } finally {
+      setPacksBusy(false);
+    }
+  }
 
   return (
     <>
@@ -36,6 +86,33 @@ export function Lobby({ room, players, me, onStart, onLeave }: {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="card space-y-3">
+        <h2 className="text-lg font-bold">Mazzi della partita</h2>
+        <p className="text-sm text-nf-gray">
+          I mazzi selezionati entrano nel dado delle domande e nella Card Finale. Gli ospiti non
+          devono possedere i mazzi scelti dall&apos;host.
+        </p>
+        {packs.length === 0 ? (
+          <p role="status" className="text-sm text-nf-gray">Caricamento dei mazzi…</p>
+        ) : (
+          <fieldset disabled={!isHost || packsBusy} className="space-y-3">
+            {packs.map((pack) => (
+              <label key={pack.id} className="flex items-start gap-3">
+                <input type="checkbox" className="mt-1"
+                  checked={selectedPacks.includes(pack.id)}
+                  disabled={!pack.is_available || pack.id === "base"}
+                  onChange={(event) => void togglePack(pack.id, event.target.checked)} />
+                <span>
+                  <b>{pack.name}</b>{pack.is_free && <span className="text-sm text-nf-gray"> · gratis</span>}
+                  <span className="block text-sm text-nf-gray">{pack.description}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {!isHost && <p className="text-sm text-nf-gray">Solo l&apos;host può scegliere i mazzi.</p>}
+        {packError && <p role="alert" className="text-sm text-nf-red">{packError}</p>}
       </section>
       <a className="btn text-center" href={`/tv/${room.tv_token}`} target="_blank" rel="noopener noreferrer">
         📺 Apri schermo TV

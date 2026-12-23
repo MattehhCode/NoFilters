@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run test:e2e",
-    "test:db": "psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261212063650_new-migration.sql -f supabase/migrations/20261212081500_resilience_and_tv.sql -f supabase/migrations/20261212082300_pg_cron_setup.sql -f supabase/migrations/20261212110000_questions_answers_reveal.sql -f supabase/migrations/20261212114500_indexes.sql -f supabase/migrations/20261212131500_rate_limit_maintenance.sql -f supabase/migrations/20261214110000_youtube_background.sql -f supabase/migrations/20261223110000_background_audio_url.sql -f supabase/migrations/20261223113000_background_media_youtube.sql -f supabase/migrations/20261223120000_question_dice_final_tiebreak.sql -f supabase/tests/game_test.sql",
+    "test:db": "psql -d nftest -v ON_ERROR_STOP=1 -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261212063650_new-migration.sql -f supabase/migrations/20261212081500_resilience_and_tv.sql -f supabase/migrations/20261212082300_pg_cron_setup.sql -f supabase/migrations/20261212110000_questions_answers_reveal.sql -f supabase/migrations/20261212114500_indexes.sql -f supabase/migrations/20261212131500_rate_limit_maintenance.sql -f supabase/migrations/20261214110000_youtube_background.sql -f supabase/migrations/20261223110000_background_audio_url.sql -f supabase/migrations/20261223113000_background_media_youtube.sql -f supabase/migrations/20261223120000_question_dice_final_tiebreak.sql -f supabase/migrations/20261223140000_week_7_8_powers_packs_accounts.sql -f supabase/tests/game_test.sql",
     "test:e2e": "playwright test"
   },
   "dependencies": {

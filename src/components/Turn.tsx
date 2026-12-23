@@ -25,6 +25,10 @@ interface RoundState {
   eligible_count: number;
   my_answer: string | null;
   answers: RoundAnswer[];
+  question_category: string | null;
+  can_reroll_question: boolean;
+  can_extend_time: boolean;
+  can_edit_answer: boolean;
 }
 
 interface QuestionCard {
@@ -41,6 +45,7 @@ export function Turn({ room, players, onRoomRefresh }: {
   const [answer, setAnswer] = useState("");
   const [selectedAnswer, setSelectedAnswer] = useState("");
   const [questionCategory, setQuestionCategory] = useState("");
+  const [editingAnswer, setEditingAnswer] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const refreshing = useRef(false);
@@ -50,6 +55,7 @@ export function Turn({ room, players, onRoomRefresh }: {
     setAnswer("");
     setSelectedAnswer("");
     setQuestionCategory("");
+    setEditingAnswer(false);
   }, [state?.round, state?.status]);
 
   const refresh = useCallback(async () => {
@@ -93,6 +99,7 @@ export function Turn({ room, players, onRoomRefresh }: {
       const card = await rpc<QuestionCard>("roll_question_card", { p_code: room.code });
       setQuestion(card.question);
       setQuestionCategory(card.category);
+      await refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -125,12 +132,18 @@ export function Turn({ room, players, onRoomRefresh }: {
             <h2 className="text-xl font-bold">Scrivi la domanda</h2>
             <p className="text-sm text-nf-gray">Gli altri giocatori avranno 90 secondi per inviare una risposta.</p>
             <div className="space-y-2">
-              <button type="button" className="btn" disabled={busy} onClick={() => void rollQuestionCard()}>
-                🎲 Lancia il dado delle domande
+              <button type="button" className="btn"
+                disabled={busy || Boolean(state.question_category && !state.can_reroll_question)}
+                onClick={() => void rollQuestionCard()}>
+                {state.can_reroll_question
+                  ? "🔁 Rilancia il dado (una volta per partita)"
+                  : state.question_category
+                    ? "🎲 Dado delle domande già usato"
+                    : "🎲 Lancia il dado delle domande"}
               </button>
-              {questionCategory && (
+              {(questionCategory || state.question_category) && (
                 <p className="text-sm text-nf-gray">
-                  Categoria: {questionCategory}. Puoi modificare la domanda o scriverne una tua.
+                  Categoria: {questionCategory || state.question_category}. Puoi modificare la domanda o scriverne una tua.
                 </p>
               )}
             </div>
@@ -157,9 +170,48 @@ export function Turn({ room, players, onRoomRefresh }: {
             </p>
             <p className="text-nf-gray">Risposte ricevute: {state.answer_count}/{state.eligible_count}</p>
             {state.is_judge ? (
-              <p>Gli altri giocatori stanno rispondendo. Le risposte resteranno anonime fino alla scelta.</p>
+              <div className="space-y-3">
+                <p>Gli altri giocatori stanno rispondendo. Le risposte resteranno anonime fino alla scelta.</p>
+                {state.can_extend_time && (
+                  <button className="btn" disabled={busy} onClick={() => void run(
+                    () => rpc("extend_answer_time", { p_code: room.code }),
+                  )}>⏱️ Aggiungi 15 secondi (una volta per partita)</button>
+                )}
+                {!state.can_extend_time && (
+                  <p className="text-sm text-nf-gray">Il tempo extra è già stato usato in questa partita.</p>
+                )}
+              </div>
             ) : state.my_answer ? (
-              <p role="status">Risposta inviata e bloccata. Attendi gli altri giocatori o la fine del tempo.</p>
+              editingAnswer ? (
+                <form className="flex flex-col gap-3" onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(async () => {
+                    await rpc("edit_round_answer", { p_code: room.code, p_answer: answer });
+                    setEditingAnswer(false);
+                  });
+                }}>
+                  <p className="text-sm text-nf-gray">Puoi modificare questa risposta una sola volta prima della scadenza.</p>
+                  <label htmlFor="round-answer-edit">Modifica la tua risposta</label>
+                  <textarea id="round-answer-edit" className="field min-h-28" maxLength={500} required
+                    value={answer} onChange={(event) => setAnswer(event.target.value)} />
+                  <button className="btn" disabled={busy || !answer.trim()}>Conferma seconda chance</button>
+                  <button type="button" className="text-nf-gray underline"
+                    onClick={() => setEditingAnswer(false)}>Annulla</button>
+                </form>
+              ) : (
+                <div className="space-y-3">
+                  <p role="status">Risposta inviata. Attendi gli altri giocatori o la fine del tempo.</p>
+                  {state.can_edit_answer && (
+                    <button className="btn" disabled={busy} onClick={() => {
+                      setAnswer(state.my_answer ?? "");
+                      setEditingAnswer(true);
+                    }}>✍️ Usa la seconda chance</button>
+                  )}
+                  {!state.can_edit_answer && (
+                    <p className="text-sm text-nf-gray">La seconda chance è già stata usata o non è più disponibile.</p>
+                  )}
+                </div>
+              )
             ) : (
               <form className="flex flex-col gap-3" onSubmit={(event) => {
                 event.preventDefault();
