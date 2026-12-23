@@ -17,7 +17,7 @@ export interface Room {
   current_round: number;
   total_rounds: number;
   current_judge_id: string | null;
-  youtube_video_id: string | null;
+  background_audio_url: string | null;
 }
 
 export interface Player {

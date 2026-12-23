@@ -1,11 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { getYouTubeVideoId } from "../../src/lib/youtube";
+import { getDirectAudioUrl } from "../../src/lib/audio";
 
-test("YouTube background accepts supported video links and rejects other hosts", () => {
-  expect(getYouTubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-  expect(getYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-  expect(getYouTubeVideoId("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
-  expect(getYouTubeVideoId("javascript:alert(1)")).toBeNull();
+test("background audio accepts secure direct URLs and rejects unsupported sources", () => {
+  const audioUrl = "https://cdn.example.com/music.mp3?token=public";
+  expect(getDirectAudioUrl(` ${audioUrl} `)).toBe(audioUrl);
+  expect(getDirectAudioUrl("http://cdn.example.com/music.mp3")).toBeNull();
+  expect(getDirectAudioUrl("https://youtube.com/watch?v=example")).toBeNull();
+  expect(getDirectAudioUrl("https://user:password@cdn.example.com/music.mp3")).toBeNull();
+  expect(getDirectAudioUrl("javascript:alert(1)")).toBeNull();
 });
 
 test("home renders the profile form and join form", async ({ page }) => {

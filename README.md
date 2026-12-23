@@ -7,6 +7,9 @@ giocatori inviano una risposta entro il timer e il giudice sceglie la vincitrice
 rotazione dei giudici, domande, risposte, timer server-side, reveal e classifica.
 Le funzioni pianificate sono elencate nella [roadmap](docs/ROADMAP.md).
 
+L'host può impostare un link HTTPS diretto a un file audio pubblico come sottofondo.
+I link a pagine YouTube non sono supportati come sorgente audio.
+
 ## Requisiti
 
 - Node.js 20.9 o superiore
