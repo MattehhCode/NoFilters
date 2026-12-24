@@ -11,6 +11,7 @@ Audio di sottofondo via URL diretto: `supabase/migrations/20261223110000_backgro
 Player audio/YouTube e campo media unificato: `supabase/migrations/20261223113000_background_media_youtube.sql`.
 Dado delle domande e spareggio finale: `supabase/migrations/20261223120000_question_dice_final_tiebreak.sql`.
 Poteri, mazzi, diritti pacchetti e supporto account ospite: `supabase/migrations/20261223140000_week_7_8_powers_packs_accounts.sql`.
+Condivisione dei risultati e nuova lobby per la rivincita: `supabase/migrations/20261224100000_social_sharing_rematch.sql`.
 
 | Tabella | Contenuto |
 |---|---|
@@ -52,6 +53,8 @@ Host e giudice sono indicati solo in `rooms` (niente flag duplicati in `players`
 - Non esiste ancora un flusso di pagamento; l'applicazione non crea diritti di acquisto fittizi.
 - La Card Finale si attiva solo se più giocatori condividono il punteggio massimo. I finalisti rispondono,
   gli altri giocatori votano; nei casi senza giuria o con voto ancora pari si conservano i co-vincitori.
+- La card finale può mostrare l'ultima risposta scelta vincente; `create_rematch_room` permette solo
+  all'host della partita conclusa di creare una nuova lobby con gli stessi round, mazzi e musica.
 - `pg_cron` rimuove le stanze inattive da 24 ore.
 - La deadline viene calcolata in PostgreSQL e le risposte duplicate o tardive sono rifiutate.
 - Gli autori delle risposte non sono restituiti al giudice prima della scelta del vincitore.

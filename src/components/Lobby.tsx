@@ -27,6 +27,7 @@ export function Lobby({ room, players, me, onStart, onLeave, onRoomRefresh }: {
   const [packError, setPackError] = useState("");
   const [copyError, setCopyError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [inviteStatus, setInviteStatus] = useState("");
   useEffect(() => setUrl(`${window.location.origin}/room/${room.code}`), [room.code]);
   useEffect(() => {
     let active = true;
@@ -71,6 +72,34 @@ export function Lobby({ room, players, me, onStart, onLeave, onRoomRefresh }: {
     } catch (error) {
       setCopied(false);
       setCopyError(error instanceof Error ? error.message : "Impossibile copiare il codice.");
+    }
+  }
+
+  async function invitePlayers() {
+    setCopyError("");
+    setInviteStatus("");
+    if (!url) return;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Gioca a No Filters",
+          text: `Unisciti alla stanza ${room.code}`,
+          url,
+        });
+        setInviteStatus("Invito condiviso.");
+      } else {
+        await navigator.clipboard.writeText(url);
+        setInviteStatus("Link copiato. Invialo al gruppo per farlo entrare.");
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(url);
+        setInviteStatus("Condivisione non disponibile: link copiato.");
+      } catch (copyFailure) {
+        setCopyError(copyFailure instanceof Error ? copyFailure.message : "Impossibile condividere o copiare il link.");
+      }
     }
   }
 
@@ -152,6 +181,10 @@ export function Lobby({ room, players, me, onStart, onLeave, onRoomRefresh }: {
           </div>
           {copyError && <p role="alert" className="text-xs text-nf-red">{copyError}</p>}
           {url && <div className="rounded-xl bg-white p-2"><QRCodeSVG value={url} size={160} /></div>}
+          <button type="button" className="btn-secondary" disabled={!url} onClick={() => void invitePlayers()}>
+            Invita
+          </button>
+          {inviteStatus && <p role="status" className="text-xs text-green-300">{inviteStatus}</p>}
         </section>
 
         <section className="card p-4">

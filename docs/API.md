@@ -7,6 +7,7 @@ lato database. È richiesta una sessione Supabase, anche anonima.
 | Funzione | Parametri | Chi | Effetto |
 |---|---|---|---|
 | `create_room` | `p_nickname, p_emoji` | chiunque | crea la stanza, restituisce il codice |
+| `create_rematch_room` | `p_code` | host, partita conclusa | crea una nuova lobby conservando round, mazzi e musica; i giocatori rientrano dal nuovo invito |
 | `join_room` | `p_code, p_nickname, p_emoji` | chiunque | entra in lobby |
 | `leave_room` | `p_code` | membro, solo in lobby | esce; passa l'host o elimina la stanza vuota |
 | `start_game` | `p_code` | host | mescola i giudici, avvia il round 1 |
@@ -27,7 +28,7 @@ lato database. È richiesta una sessione Supabase, anche anonima.
 | `submit_final_tiebreak_answer` | `p_code, p_answer` | giocatore a pari punti per il primo posto | invia una sola risposta alla Card Finale |
 | `vote_final_tiebreak` | `p_code, p_answer_id` | giocatore non finalista | vota in forma anonima la risposta migliore |
 | `get_final_tiebreak_state` | `p_code` | membro | restituisce lo stato dello spareggio senza esporre autori prima del voto |
-| `get_final_results` | `p_code` | membro, partita conclusa | restituisce i vincitori definitivi e l'esito dello spareggio |
+| `get_final_results` | `p_code` | membro, partita conclusa | restituisce vincitori, esito dello spareggio e domanda/risposta dell'ultimo round con risposta vincente |
 
 Le domande sono limitate a 300 caratteri, le risposte a 500. Ogni giocatore può inviare una sola
 risposta per round e modificarla una sola volta con la seconda chance, prima della deadline. Il
@@ -57,6 +58,8 @@ vengono confrontate con l'orologio PostgreSQL.
 - Dalla modalità di accesso, il recupero password invia un link Supabase con redirect all'origine
   corrente. Il link valido emette `PASSWORD_RECOVERY` e permette di impostare una nuova password;
   l'origine deve essere presente nella redirect allow list Supabase.
+- L'immagine finale si può condividere come PNG sui browser che supportano la condivisione file;
+  gli altri scaricano il file. L'invito della lobby usa la condivisione nativa o copia il link.
 - I finalisti non possono votare; gli altri giocatori votano una sola volta. Se non c'è una giuria
   esterna o il voto non produce un vincitore unico, il primo posto resta condiviso.
 - L'audio di sottofondo è scelto dall'host e condiviso tramite lo stato della stanza. Ogni browser

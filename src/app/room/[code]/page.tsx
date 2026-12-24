@@ -79,7 +79,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     content = (
       <>
         <p className="text-2xl font-bold">Partita finita 🏁</p>
-        <FinalCard room={room} players={players} />
+        <FinalCard room={room} players={players} me={me} />
       </>
     );
   }

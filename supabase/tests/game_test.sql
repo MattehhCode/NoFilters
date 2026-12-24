@@ -435,6 +435,8 @@ end $$;
 -- Spareggio: solo i primi a pari punti rispondono; gli altri votano anonimamente.
 select pg_temp.as_user(30);
 select public.create_room('Finalista A', 'x') as c4 \gset
+select public.set_room_background_media(:'c4', 'https://cdn.example.com/rematch.mp3');
+select public.set_room_question_packs(:'c4', ARRAY['base', 'friends_night']);
 select pg_temp.as_user(31);
 select public.join_room(:'c4', 'Finalista B', 'x');
 select pg_temp.as_user(32);
@@ -520,6 +522,34 @@ begin
   assert result->>'outcome' = 'jury_vote', 'il voto non conclude lo spareggio';
   assert jsonb_array_length(result->'winner_player_ids') = 1,
     'il voto della giuria non assegna un vincitore unico';
+  assert result->'highlight'->>'question' = 'Domanda prima dello spareggio',
+    'la card finale non recupera la domanda dell''ultima risposta vincente';
+  assert result->'highlight'->>'answer' = 'Risposta di prova',
+    'la card finale non recupera l''ultima risposta vincente';
+end $$;
+select pg_temp.as_user(32);
+select pg_temp.fails(format('select public.create_rematch_room(%L)', :'c4'));
+select pg_temp.as_user(30);
+select public.create_rematch_room(:'c4') as rematch_code \gset
+select set_config('test.rematch_code', :'rematch_code', false);
+do $$
+begin
+  assert (select status from public.rooms where code = current_setting('test.rematch_code')) = 'lobby',
+    'la rivincita non crea una nuova lobby';
+  assert (select total_rounds from public.rooms where code = current_setting('test.rematch_code')) = 1,
+    'la rivincita non conserva il numero di round';
+  assert (select background_media_url from public.rooms where code = current_setting('test.rematch_code')) =
+    'https://cdn.example.com/rematch.mp3',
+    'la rivincita non conserva la musica';
+  assert (select enabled_question_pack_ids from public.rooms where code = current_setting('test.rematch_code')) =
+    ARRAY['base', 'friends_night'],
+    'la rivincita non conserva i mazzi';
+  assert (select user_id from public.players where room_code = current_setting('test.rematch_code')) =
+    '00000000-0000-0000-0000-000000000030'::uuid,
+    'la rivincita non nomina il vecchio host come nuovo host';
+  assert (select host_id from public.rooms where code = current_setting('test.rematch_code')) =
+    (select id from public.players where room_code = current_setting('test.rematch_code')),
+    'la nuova stanza non assegna l''host';
 end $$;
 
 -- Senza una giuria esterna, i pari merito restano co-vincitori.
@@ -545,5 +575,7 @@ begin
     'l''assenza di giuria non mantiene il pari merito';
   assert jsonb_array_length(result->'winner_player_ids') = 3,
     'i co-vincitori non includono tutti i giocatori in testa';
+  assert result->'highlight' = 'null'::jsonb,
+    'una partita senza risposte vincenti deve avere una card senza highlight';
 end $$;
 \echo TUTTI I TEST SUPERATI

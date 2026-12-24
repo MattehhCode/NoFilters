@@ -12,6 +12,9 @@ L'host può impostare un link HTTPS diretto a un file audio pubblico oppure un l
 YouTube vengono riprodotti nel player ufficiale visibile, senza estrarre l'audio separatamente.
 Le partite restano accessibili come ospite. Il mazzo base e il pacchetto beta "Serata tra amici"
 sono gratuiti; i pagamenti non sono ancora implementati.
+La lobby condivide l'invito con il codice stanza; il risultato finale si esporta come card PNG.
+L'host può creare una lobby di rivincita con le stesse impostazioni, poi gli altri rientrano dal
+nuovo invito. Ogni partecipante può anche creare subito una propria stanza.
 
 ## Requisiti
 

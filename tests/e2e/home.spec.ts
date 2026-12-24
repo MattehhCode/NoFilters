@@ -30,6 +30,18 @@ test("home renders the profile form and join form", async ({ page }) => {
   await expect(page.locator('summary[aria-label="Account (facoltativo)"]')).toBeVisible();
 });
 
+test("room invitations include a generated Open Graph image", async ({ request }) => {
+  const response = await request.get("/room/ABCD");
+  expect(response.ok()).toBe(true);
+  const html = await response.text();
+  expect(html).toContain('property="og:image"');
+  expect(html).toContain("/opengraph-image");
+
+  const image = await request.get("/opengraph-image");
+  expect(image.ok()).toBe(true);
+  expect(image.headers()["content-type"]).toContain("image/png");
+});
+
 test("account registration remains optional and starts with email verification", async ({ page }) => {
   await page.goto("/");
   await page.locator('summary[aria-label="Account (facoltativo)"]').click();

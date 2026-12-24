@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
+const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim()
+  || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
 export const metadata: Metadata = {
   title: "No Filters",
@@ -11,6 +12,13 @@ export const metadata: Metadata = {
     title: "No Filters",
     description: "Dillo come viene",
     type: "website",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "No Filters - Dillo come viene" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "No Filters",
+    description: "Dillo come viene",
+    images: ["/opengraph-image"],
   },
 };
 
